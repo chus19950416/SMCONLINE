@@ -51,20 +51,28 @@ a.btn{display:inline-block;text-decoration:none}
 .pe img{width:100%;height:130px;object-fit:cover;border-radius:6px;display:block}.pe.has{padding:0;overflow:hidden}.pe.sm{font-size:32px;padding:8px;margin:0;width:64px;flex:none}.pe.sm.has{padding:0;height:64px}.pe.sm img{width:64px;height:64px}
 @media(max-width:760px){.sb{order:9;flex-basis:100%}.logo{margin-right:auto}.lay,.cart2{grid-template-columns:1fr}aside{display:none}.grid{grid-template-columns:repeat(2,1fr)}}
 
-.ai-box{background:var(--soft);border:1px solid var(--bd);border-radius:10px;padding:12px;margin:8px 0 12px}
-.ai-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
-.ai-pane{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px;text-align:center}
-.ai-pane small{display:block;color:var(--mu);margin-bottom:6px;font-weight:600}
-.ai-pane img{width:100%;height:150px;object-fit:contain;border-radius:6px;background:#fff}
-.ai-opts{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}
-.ai-chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin:0}
-.ai-chk input{width:auto;margin:0}
-@media(max-width:600px){.ai-grid{grid-template-columns:1fr}}
-.ai-sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0}
-.ai-sl{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px}
-.ai-sl label{display:flex;justify-content:space-between;font-size:12px;color:var(--mu);margin-bottom:4px}
+.ai-box{background:var(--soft);border:1px solid var(--bd);border-radius:12px;padding:14px;margin:10px 0 14px}
+.pr-hdr{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.pr-badge{background:linear-gradient(135deg,#6d28d9,#2563eb);color:#fff;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;letter-spacing:.3px}
+.pr-tpls{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px;margin:8px 0 12px}
+.pr-tpl{background:var(--card);border:2px solid var(--bd);border-radius:10px;padding:7px 6px;cursor:pointer;text-align:center;font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:5px;transition:border-color .15s,transform .1s}
+.pr-tpl:hover{border-color:var(--ac)}
+.pr-tpl.on{border-color:#6d28d9;box-shadow:0 0 0 2px rgba(109,40,217,.18)}
+.pr-sw{width:100%;height:32px;border-radius:6px;border:1px solid rgba(0,0,0,.12)}
+.pr-sec{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;margin-bottom:10px}
+.pr-sec-t{font-size:12px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.pr-pills{display:flex;gap:6px;flex-wrap:wrap}
+.pr-pill{background:var(--soft);border:1px solid var(--bd);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer}
+.pr-pill.on{background:#6d28d9;color:#fff;border-color:#6d28d9}
+.ai-sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+.ai-sl label{display:flex;justify-content:space-between;font-size:12px;color:var(--mu);margin-bottom:3px}
 .ai-sl input[type="range"]{margin:0;padding:0;border:0;background:transparent}
-.ai-status{font-size:12px;color:var(--ac);margin:4px 0 6px}
+.ai-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
+.ai-pane{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px;text-align:center}
+.ai-pane small{display:block;color:var(--mu);margin-bottom:6px;font-weight:600}
+.ai-pane img{width:100%;height:190px;object-fit:contain;border-radius:8px;background-image:linear-gradient(45deg,#eee 25%,transparent 25%),linear-gradient(-45deg,#eee 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#eee 75%),linear-gradient(-45deg,transparent 75%,#eee 75%);background-size:16px 16px;background-position:0 0,0 8px,8px -8px,-8px 0;background-color:#fff}
+.ai-status{font-size:12px;color:#6d28d9;font-weight:600;margin:6px 0}
+@media(max-width:600px){.ai-grid{grid-template-columns:1fr}}
 .pc-open{cursor:pointer}
 .pc-open:hover .pn{color:var(--ac);text-decoration:underline}
 .pd-back{display:inline-flex;align-items:center;gap:6px;margin-bottom:12px}
@@ -238,8 +246,8 @@ function nav(){
 const imgSrc=p=>{const u=(p&&p.img)||'';return u.startsWith('data:image/')||/^https?:\/\//.test(u)?u:''};
 const thumb=p=>imgSrc(p)?`<img src="${esc(imgSrc(p))}" alt="">`:esc(p.emoji);
 function shrink(f,max,q){return new Promise((ok,no)=>{const r=new FileReader();r.onerror=()=>no(new Error('No se pudo leer la imagen'));r.onload=()=>{const im=new Image();im.onerror=()=>no(new Error('Imagen no válida'));im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?ok(b):no(new Error('No se pudo procesar la imagen')),'image/jpeg',q)};im.src=r.result};r.readAsDataURL(f)})}
-async function upImg(f){
-  const b=await shrink(f,450,.65);
+async function upImg(f,max=450,q=0.65){
+  const b=await shrink(f,max,q);
   return await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(new Error('No se pudo leer la imagen'));r.readAsDataURL(b)});
 }
 const q2=x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"';
@@ -425,42 +433,43 @@ document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.a==='
     const curPr=(ed&&ed.t==='prod')?S.prods.find(x=>x.id===ed.id):null;
     const base=aiDraft.src||(curPr?imgSrc(curPr):'');
     if(k){
-      aiDraft.opts[k]=Number(t.value)||0;
+      aiDraft.opts[k]=Number(t.value);
       if(base){
         aiDraft.src=base;
         aiDraft.busy=true;
         syncAiSlot();
-        try{aiDraft.enhanced=await enhanceProductImage(base,aiDraft.opts)}catch(err){toast(err.message)}
+        try{aiDraft.enhanced=await renderPhotoroomStudio(base,aiDraft.opts)}catch(err){toast(err.message)}
         aiDraft.busy=false;
         syncAiSlot();
       }
     }
     return;
   }
-  else if(t.dataset.a==='aiopt'){
-    const k=t.dataset.k;
+  else if(t.dataset.a==='prcolor'){
     const curPr=(ed&&ed.t==='prod')?S.prods.find(x=>x.id===ed.id):null;
     const base=aiDraft.src||(curPr?imgSrc(curPr):'');
-    if(k){
-      aiDraft.opts[k]=t.checked;
-      if(base){
-        aiDraft.src=base;
-        aiDraft.busy=true;
-        syncAiSlot();
-        try{aiDraft.enhanced=await enhanceProductImage(base,aiDraft.opts)}catch(err){toast(err.message)}
-        aiDraft.busy=false;
-        syncAiSlot();
-      }
+    aiDraft.opts.bgPreset='custom';
+    aiDraft.opts.customBg=t.value||'#ffffff';
+    if(base){
+      aiDraft.src=base;
+      aiDraft.busy=true;
+      syncAiSlot();
+      try{aiDraft.enhanced=await renderPhotoroomStudio(base,aiDraft.opts)}catch(err){toast(err.message)}
+      aiDraft.busy=false;
+      syncAiSlot();
     }
     return;
   }
   else if(t.id==='pi'&&t.files&&t.files[0]){
     try{
-      const dataUrl=await upImg(t.files[0]);
-      aiDraft.src=dataUrl;
-      aiDraft.enhanced='';
+      const dataUrl=await upImg(t.files[0], 900, 0.9);
+      resetAiDraft(dataUrl);
+      aiDraft.busy=true;
+      syncAiSlot();
+      aiDraft.enhanced=await renderPhotoroomStudio(dataUrl, aiDraft.opts);
       aiDraft.busy=false;
       syncAiSlot();
+      toast('Recorte y estudio Photoroom listos ✓');
     }catch(err){
       aiDraft.busy=false;
       toast(err.message||'No se pudo procesar la foto');
@@ -524,20 +533,22 @@ document.addEventListener('click',async e=>{
     }
     resetAiDraft('');
     i<0?S.prods.push(o):S.prods[i]=o;ed=null;toast('Producto guardado ✓');return save()}
-  else if(a==='aiopt'){
-    const k=t.dataset.k;
+  else if(a==='prbg'||a==='prshadow'||a==='prrelight'||a==='prformat'){
     const curPr=(ed&&ed.t==='prod')?S.prods.find(x=>x.id===ed.id):null;
     const base=aiDraft.src||(curPr?imgSrc(curPr):'');
-    if(k){
-      aiDraft.opts[k]=t.checked;
-      if(base){
-        aiDraft.src=base;
-        aiDraft.busy=true;
-        syncAiSlot();
-        try{aiDraft.enhanced=await enhanceProductImage(base,aiDraft.opts)}catch(err){toast(err.message)}
-        aiDraft.busy=false;
-        syncAiSlot();
-      }
+    if(a==='prbg') aiDraft.opts.bgPreset=v;
+    if(a==='prshadow') aiDraft.opts.shadow=v;
+    if(a==='prrelight') aiDraft.opts.relight=!aiDraft.opts.relight;
+    if(a==='prformat') aiDraft.opts.square=!aiDraft.opts.square;
+    if(base){
+      aiDraft.src=base;
+      aiDraft.busy=true;
+      syncAiSlot();
+      try{aiDraft.enhanced=await renderPhotoroomStudio(base,aiDraft.opts)}catch(err){toast(err.message)}
+      aiDraft.busy=false;
+      syncAiSlot();
+    }else{
+      syncAiSlot();
     }
     return;
   }
@@ -549,15 +560,17 @@ document.addEventListener('click',async e=>{
     aiDraft.busy=true;
     syncAiSlot();
     try{
-      aiDraft.enhanced=await enhanceProductImage(base,aiDraft.opts);
-      toast('Foto mejorada con IA ✓');
-    }catch(err){toast(err.message||'No se pudo mejorar la imagen')}
+      aiDraft.enhanced=await renderPhotoroomStudio(base,aiDraft.opts);
+      toast('Estudio Photoroom aplicado ✓');
+    }catch(err){toast(err.message||'No se pudo procesar la imagen')}
     aiDraft.busy=false;
     syncAiSlot();
     return;
   }
   else if(a==='aiclear'){
-    aiDraft.enhanced='';
+    const curPr=(ed&&ed.t==='prod')?S.prods.find(x=>x.id===ed.id):null;
+    const base=aiDraft.src||(curPr?imgSrc(curPr):'');
+    resetAiDraft(base);
     syncAiSlot();
     return;
   }
@@ -567,7 +580,8 @@ document.addEventListener('click',async e=>{
     const targetSrc=(v==='edit'&&aiDraft.enhanced)?aiDraft.enhanced:base;
     if(!targetSrc){toast('No hay imagen para descargar');return;}
     const rawName=(val('pn')||(curPr&&curPr.name)||'producto').trim().toLowerCase().replace(/[^a-z0-9áéíóúñ_-]+/gi,'_');
-    await downloadProductImage(targetSrc, rawName+(v==='edit'?'_editada':'')+'.jpg');
+    const ext=(v==='edit'&&aiDraft.opts.bgPreset==='transparent')?'.png':'.jpg';
+    await downloadProductImage(targetSrc, rawName+(v==='edit'?'_estudio':'')+ext);
     return;
   }
   else if(a==='dlprodimg'){
@@ -595,24 +609,27 @@ async function getImglyRemoveBg(){
   if(imglyRemoveBgFn) return imglyRemoveBgFn;
   const mod = await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
   imglyRemoveBgFn = mod.default || mod.removeBackground;
-  if(typeof imglyRemoveBgFn !== 'function') throw new Error('No se pudo cargar el modelo IA de recorte');
+  if(typeof imglyRemoveBgFn !== 'function') throw new Error('No se pudo cargar la IA de recorte');
   return imglyRemoveBgFn;
 }
 
 let aiDraft = {
   src: '',
   cutout: '',
+  cutoutSource: '',
   enhanced: '',
   busy: false,
   statusMsg: '',
   opts: {
-    aiCutout: true,
-    whiteBg: true,
-    autoLevels: true,
-    angleDeg: 0,
-    tiltX: 0,
-    vibrance: 18,
-    sharpen: 45
+    bgPreset: 'white',   // 'white' | 'studio_gray' | 'warm_cream' | 'dark_luxury' | 'custom' | 'transparent'
+    customBg: '#f3f4f6',
+    shadow: 'contact',   // 'none' | 'contact' | 'drop'
+    relight: true,       // Retoque automático de luz de estudio
+    square: true,        // Lienzo cuadrado 1:1 (estándar catálogo/Amazon)
+    scalePct: 80,        // Tamaño del objeto dentro del encuadre (50% - 95%)
+    angleDeg: 0,         // Enderezar ángulo (-25° a +25°)
+    brightness: 6,       // Exposición / brillo (-30 a +40)
+    contrast: 10         // Contraste de estudio (-20 a +40)
   }
 };
 
@@ -620,106 +637,26 @@ function resetAiDraft(imgUrl){
   aiDraft = {
     src: imgUrl || '',
     cutout: '',
+    cutoutSource: '',
     enhanced: '',
     busy: false,
     statusMsg: '',
     opts: {
-      aiCutout: true,
-      whiteBg: true,
-      autoLevels: true,
+      bgPreset: 'white',
+      customBg: '#f3f4f6',
+      shadow: 'contact',
+      relight: true,
+      square: true,
+      scalePct: 80,
       angleDeg: 0,
-      tiltX: 0,
-      vibrance: 18,
-      sharpen: 45
+      brightness: 6,
+      contrast: 10
     }
   };
 }
 
 function clampByte(n){
   return n < 0 ? 0 : (n > 255 ? 255 : Math.round(n));
-}
-
-function applyPhotoshopLevels(data, clipPct){
-  const len = data.length;
-  const hist = new Uint32Array(256);
-  let totalPx = 0;
-  for(let i=0; i<len; i+=4){
-    if(data[i+3] < 20) continue;
-    const lum = Math.round(0.299*data[i] + 0.587*data[i+1] + 0.114*data[i+2]);
-    hist[lum]++;
-    totalPx++;
-  }
-  if(!totalPx) return;
-  const clipCount = Math.floor(totalPx * (clipPct / 100));
-  let acc = 0, blackPt = 0;
-  for(let i=0; i<256; i++){
-    acc += hist[i];
-    if(acc > clipCount){ blackPt = i; break; }
-  }
-  acc = 0;
-  let whitePt = 255;
-  for(let i=255; i>=0; i--){
-    acc += hist[i];
-    if(acc > clipCount){ whitePt = i; break; }
-  }
-  if(whitePt <= blackPt + 8){ blackPt = 0; whitePt = 255; }
-  const invRange = 255 / (whitePt - blackPt);
-  const gamma = 0.94;
-  const lut = new Uint8Array(256);
-  for(let i=0; i<256; i++){
-    const norm = Math.max(0, Math.min(1, (i - blackPt) * invRange));
-    lut[i] = clampByte(Math.pow(norm, gamma) * 255);
-  }
-  for(let i=0; i<len; i+=4){
-    if(data[i+3] < 20) continue;
-    data[i]   = lut[data[i]];
-    data[i+1] = lut[data[i+1]];
-    data[i+2] = lut[data[i+2]];
-  }
-}
-
-function applyPhotoshopVibrance(data, amountPct){
-  if(!amountPct) return;
-  const amt = amountPct / 100;
-  for(let i=0; i<data.length; i+=4){
-    if(data[i+3] < 20) continue;
-    const r = data[i], g = data[i+1], b = data[i+2];
-    const maxC = Math.max(r, g, b);
-    const minC = Math.min(r, g, b);
-    const sat = maxC === 0 ? 0 : (maxC - minC) / maxC;
-    const weight = (1 - sat) * amt;
-    const avg = (r + g + b) / 3;
-    data[i]   = clampByte(r + (r - avg) * weight);
-    data[i+1] = clampByte(g + (g - avg) * weight);
-    data[i+2] = clampByte(b + (b - avg) * weight);
-  }
-}
-
-function applyPhotoshopUnsharpMask(ctx, w, h, amountPct){
-  if(!amountPct || amountPct <= 0) return;
-  const amount = (amountPct / 100) * 1.25;
-  const threshold = 6;
-
-  const orig = ctx.getImageData(0, 0, w, h);
-  const oData = orig.data;
-
-  const blurCanvas = document.createElement('canvas');
-  blurCanvas.width = w; blurCanvas.height = h;
-  const bCtx = blurCanvas.getContext('2d');
-  bCtx.filter = 'blur(1.1px)';
-  bCtx.drawImage(ctx.canvas, 0, 0, w, h);
-  const bData = bCtx.getImageData(0, 0, w, h).data;
-
-  for(let i=0; i<oData.length; i+=4){
-    if(oData[i+3] < 20) continue;
-    for(let c=0; c<3; c++){
-      const diff = oData[i+c] - bData[i+c];
-      if(Math.abs(diff) >= threshold){
-        oData[i+c] = clampByte(oData[i+c] + diff * amount);
-      }
-    }
-  }
-  ctx.putImageData(orig, 0, 0);
 }
 
 function loadImageElement(srcUrl){
@@ -732,103 +669,202 @@ function loadImageElement(srcUrl){
   });
 }
 
-async function runAiCutout(srcUrl){
+async function runPhotoroomCutout(srcUrl){
   const removeBg = await getImglyRemoveBg();
   const blob = await removeBg(srcUrl, { model: 'small' });
   return await new Promise((resolve, reject)=>{
     const r = new FileReader();
     r.onload = ()=>resolve(String(r.result || ''));
-    r.onerror = ()=>reject(new Error('No se pudo leer el recorte IA'));
+    r.onerror = ()=>reject(new Error('No se pudo leer el recorte'));
     r.readAsDataURL(blob);
   });
 }
 
-// Aplica rotación (ángulo), corrección de inclinación/perspectiva horizontal, luces y enfoque
-async function enhanceProductImage(srcUrl, opts){
+// Encuentra el cuadro delimitador exacto (bounding box) de los píxeles opacos del objeto recortado
+function getSubjectBounds(ctx, w, h){
+  const data = ctx.getImageData(0, 0, w, h).data;
+  let minX = w, minY = h, maxX = -1, maxY = -1;
+  for(let y = 0; y < h; y++){
+    const row = y * w * 4;
+    for(let x = 0; x < w; x++){
+      if(data[row + x * 4 + 3] > 28){
+        if(x < minX) minX = x;
+        if(x > maxX) maxX = x;
+        if(y < minY) minY = y;
+        if(y > maxY) maxY = y;
+      }
+    }
+  }
+  if(maxX < minX || maxY < minY){
+    return { x: 0, y: 0, w, h };
+  }
+  return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
+}
+
+// Aplica iluminación tipo estudio Photoroom (balance de exposición, brillo y contraste)
+function applyStudioRelight(ctx, w, h, cfg){
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const d = imgData.data;
+
+  let minL = 255, maxL = 0, count = 0;
+  if(cfg.relight){
+    const hist = new Uint32Array(256);
+    for(let i = 0; i < d.length; i += 4){
+      if(d[i+3] < 25) continue;
+      const l = Math.round(0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2]);
+      hist[l]++;
+      count++;
+    }
+    if(count > 0){
+      const clip = Math.floor(count * 0.01);
+      let acc = 0;
+      for(let i = 0; i < 256; i++){ acc += hist[i]; if(acc > clip){ minL = i; break; } }
+      acc = 0;
+      for(let i = 255; i >= 0; i--){ acc += hist[i]; if(acc > clip){ maxL = i; break; } }
+      if(maxL <= minL + 15){ minL = 0; maxL = 255; }
+    }
+  }else{
+    minL = 0; maxL = 255;
+  }
+
+  const rangeScale = 255 / Math.max(1, (maxL - minL));
+  const brightOffset = (Number(cfg.brightness) || 0) * 1.4;
+  const cVal = (Number(cfg.contrast) || 0) * 1.2;
+  const cFactor = (259 * (cVal + 255)) / (255 * (259 - cVal));
+
+  for(let i = 0; i < d.length; i += 4){
+    if(d[i+3] < 20) continue;
+    for(let c = 0; c < 3; c++){
+      let v = d[i+c];
+      if(cfg.relight){
+        v = Math.max(0, Math.min(255, (v - minL) * rangeScale));
+        v = Math.pow(v / 255, 0.93) * 255;
+      }
+      v = cFactor * (v - 128) + 128 + brightOffset;
+      d[i+c] = clampByte(v);
+    }
+  }
+  ctx.putImageData(imgData, 0, 0);
+}
+
+// Dibuja la plantilla de fondo de estudio estilo Photoroom
+function paintStudioBackground(ctx, w, h, cfg){
+  const p = cfg.bgPreset || 'white';
+  if(p === 'transparent') return;
+  if(p === 'white'){
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+  }else if(p === 'studio_gray'){
+    const g = ctx.createRadialGradient(w*0.5, h*0.42, w*0.08, w*0.5, h*0.5, w*0.78);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.65, '#eef0f3');
+    g.addColorStop(1, '#dcdfe5');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }else if(p === 'warm_cream'){
+    const g = ctx.createRadialGradient(w*0.5, h*0.4, w*0.08, w*0.5, h*0.5, w*0.8);
+    g.addColorStop(0, '#fffdf9');
+    g.addColorStop(1, '#f3ebe0');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }else if(p === 'dark_luxury'){
+    const g = ctx.createRadialGradient(w*0.5, h*0.42, w*0.06, w*0.5, h*0.5, w*0.78);
+    g.addColorStop(0, '#323842');
+    g.addColorStop(1, '#12151a');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }else if(p === 'custom'){
+    ctx.fillStyle = cfg.customBg || '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+  }
+}
+
+// Motor principal estilo Photoroom: Recorte IA -> Enderezar -> Auto-recorte y centrado -> Sombra realista -> Fondo de estudio -> Luz
+async function renderPhotoroomStudio(srcUrl, opts){
   if(!srcUrl) throw new Error('Selecciona o sube una imagen primero');
   const cfg = opts || aiDraft.opts;
 
-  let workingSrc = srcUrl;
-  if(cfg.aiCutout){
-    if(aiDraft.cutout && aiDraft.cutoutSource === srcUrl){
-      workingSrc = aiDraft.cutout;
-    }else{
-      aiDraft.statusMsg = 'Recortando objeto con IA en el navegador (1ª vez descarga modelo)…';
-      syncAiSlot();
-      const cutUrl = await runAiCutout(srcUrl);
-      aiDraft.cutout = cutUrl;
-      aiDraft.cutoutSource = srcUrl;
-      workingSrc = cutUrl;
-    }
+  let cutSrc = srcUrl;
+  if(aiDraft.cutout && aiDraft.cutoutSource === srcUrl){
+    cutSrc = aiDraft.cutout;
+  }else{
+    aiDraft.statusMsg = '✂️ Eliminando fondo automáticamente con IA…';
+    syncAiSlot();
+    cutSrc = await runPhotoroomCutout(srcUrl);
+    aiDraft.cutout = cutSrc;
+    aiDraft.cutoutSource = srcUrl;
   }
 
-  aiDraft.statusMsg = 'Aplicando ángulo, perspectiva y luces…';
+  aiDraft.statusMsg = '🎨 Componiendo escena de estudio, sombras y luz…';
   syncAiSlot();
 
-  const im = await loadImageElement(workingSrc);
-  const maxDim = 800;
-  const scale = Math.min(1, maxDim / Math.max(im.width||1, im.height||1));
-  const w = Math.max(1, Math.round((im.width||450) * scale));
-  const h = Math.max(1, Math.round((im.height||450) * scale));
+  const im = await loadImageElement(cutSrc);
 
-  // Paso 1: Rotación de ángulo + corrección de perspectiva/inclinación horizontal en canvas transparente
   const angleRad = ((Number(cfg.angleDeg) || 0) * Math.PI) / 180;
-  const skewTan = Math.tan(((Number(cfg.tiltX) || 0) * Math.PI) / 180);
+  const diag = Math.ceil(Math.hypot(im.width, im.height));
+  const rotCanvas = document.createElement('canvas');
+  rotCanvas.width = diag;
+  rotCanvas.height = diag;
+  const rCtx = rotCanvas.getContext('2d');
+  rCtx.translate(diag / 2, diag / 2);
+  rCtx.rotate(angleRad);
+  rCtx.drawImage(im, -im.width / 2, -im.height / 2);
 
-  const tCanvas = document.createElement('canvas');
-  tCanvas.width = w; tCanvas.height = h;
-  const tCtx = tCanvas.getContext('2d');
+  const box = getSubjectBounds(rCtx, diag, diag);
+  const subjCanvas = document.createElement('canvas');
+  subjCanvas.width = box.w;
+  subjCanvas.height = box.h;
+  const sCtx = subjCanvas.getContext('2d');
+  sCtx.drawImage(rotCanvas, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
 
-  tCtx.save();
-  tCtx.translate(w / 2, h / 2);
-  tCtx.rotate(angleRad);
-  if(Math.abs(skewTan) > 0.0001){
-    // Corrección trapezoidal/inclinación: estira suavemente la parte superior o inferior
-    const sliceH = Math.max(1, Math.floor(h / 40));
-    for(let y = -h/2; y < h/2; y += sliceH){
-      const normY = y / (h / 2); // -1 arriba, +1 abajo
-      const factor = 1 + normY * skewTan * 0.45;
-      tCtx.drawImage(
-        im,
-        0, ((y + h/2) / h) * im.height, im.width, (sliceH / h) * im.height,
-        (-w * factor) / 2, y, w * factor, sliceH + 0.6
-      );
-    }
-  }else{
-    tCtx.drawImage(im, -w / 2, -h / 2, w, h);
-  }
-  tCtx.restore();
+  applyStudioRelight(sCtx, box.w, box.h, cfg);
 
-  // Paso 2: Niveles automáticos, Intensidad (Vibrance) y fondo blanco limpio
-  const fCanvas = document.createElement('canvas');
-  fCanvas.width = w; fCanvas.height = h;
-  const fCtx = fCanvas.getContext('2d');
-  fCtx.drawImage(tCanvas, 0, 0);
-
-  try{
-    const imgObj = fCtx.getImageData(0, 0, w, h);
-    const px = imgObj.data;
-    if(cfg.autoLevels) applyPhotoshopLevels(px, 1);
-    if(cfg.vibrance) applyPhotoshopVibrance(px, cfg.vibrance);
-    fCtx.putImageData(imgObj, 0, 0);
-    if(cfg.sharpen) applyPhotoshopUnsharpMask(fCtx, w, h, cfg.sharpen);
-  }catch(pxErr){
-    console.warn('Ajuste de píxeles limitado:', pxErr);
-  }
-
-  // Compone sobre fondo blanco puro si está activado
+  const outW = 800;
+  const outH = cfg.square !== false ? 800 : Math.max(400, Math.round(800 * (box.h / Math.max(1, box.w))));
   const outCanvas = document.createElement('canvas');
-  outCanvas.width = w; outCanvas.height = h;
+  outCanvas.width = outW;
+  outCanvas.height = outH;
   const oCtx = outCanvas.getContext('2d');
-  if(cfg.whiteBg !== false){
-    oCtx.fillStyle = '#ffffff';
-    oCtx.fillRect(0, 0, w, h);
+
+  paintStudioBackground(oCtx, outW, outH, cfg);
+
+  const fillRatio = Math.max(0.45, Math.min(0.95, (Number(cfg.scalePct) || 80) / 100));
+  const scale = Math.min((outW * fillRatio) / box.w, (outH * fillRatio) / box.h);
+  const drawW = Math.round(box.w * scale);
+  const drawH = Math.round(box.h * scale);
+  const drawX = Math.round((outW - drawW) / 2);
+  const drawY = Math.round((outH - drawH) / 2) - (cfg.shadow === 'contact' ? Math.round(outH * 0.02) : 0);
+
+  if(cfg.shadow === 'contact'){
+    oCtx.save();
+    const shY = drawY + drawH - Math.max(4, drawH * 0.02);
+    const shRx = drawW * 0.44;
+    const shRy = Math.max(10, drawH * 0.055);
+    const grad = oCtx.createRadialGradient(outW/2, shY, shRx*0.08, outW/2, shY, shRx);
+    grad.addColorStop(0, 'rgba(0,0,0,0.34)');
+    grad.addColorStop(0.55, 'rgba(0,0,0,0.14)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    oCtx.fillStyle = grad;
+    oCtx.beginPath();
+    oCtx.ellipse(outW/2, shY, shRx, shRy, 0, 0, Math.PI * 2);
+    oCtx.fill();
+    oCtx.restore();
+  }else if(cfg.shadow === 'drop'){
+    oCtx.save();
+    oCtx.shadowColor = 'rgba(0, 0, 0, 0.28)';
+    oCtx.shadowBlur = 26;
+    oCtx.shadowOffsetX = 0;
+    oCtx.shadowOffsetY = 14;
+    oCtx.drawImage(subjCanvas, drawX, drawY, drawW, drawH);
+    oCtx.restore();
   }
-  oCtx.drawImage(fCanvas, 0, 0);
+
+  oCtx.drawImage(subjCanvas, drawX, drawY, drawW, drawH);
 
   aiDraft.statusMsg = '';
-  const outUrl = outCanvas.toDataURL('image/jpeg', 0.86);
-  if(!outUrl || outUrl === 'data:,') throw new Error('No se pudo generar la foto editada');
+  const isPng = cfg.bgPreset === 'transparent';
+  const outUrl = isPng ? outCanvas.toDataURL('image/png') : outCanvas.toDataURL('image/jpeg', 0.88);
+  if(!outUrl || outUrl === 'data:,') throw new Error('No se pudo generar la foto');
   return outUrl;
 }
 
@@ -868,51 +904,82 @@ function renderAiStudio(currentImg){
   const o = aiDraft.opts;
   const outSrc = aiDraft.enhanced || '';
 
-  const controls = `
-    <div class="ai-opts">
-      <label class="ai-chk"><input type="checkbox" data-a="aiopt" data-k="aiCutout" ${o.aiCutout?'checked':''}>IA: Aislar solo el objeto (gratis en navegador)</label>
-      <label class="ai-chk"><input type="checkbox" data-a="aiopt" data-k="whiteBg" ${o.whiteBg?'checked':''}>Fondo blanco puro</label>
-      <label class="ai-chk"><input type="checkbox" data-a="aiopt" data-k="autoLevels" ${o.autoLevels?'checked':''}>Corregir luces / Niveles</label>
+  const tpls = [
+    ['white', 'Blanco puro', 'background:#ffffff'],
+    ['studio_gray', 'Estudio gris', 'background:radial-gradient(circle,#fff 20%,#dcdfe5 100%)'],
+    ['warm_cream', 'Crema suave', 'background:radial-gradient(circle,#fffdf9 20%,#f3ebe0 100%)'],
+    ['dark_luxury', 'Oscuro pro', 'background:radial-gradient(circle,#323842 20%,#12151a 100%)'],
+    ['transparent', 'Sin fondo PNG', 'background:repeating-conic-gradient(#ddd 0% 25%,#fff 0% 50%) 50%/12px 12px'],
+    ['custom', 'Color libre', 'background:'+esc(o.customBg||'#f3f4f6')]
+  ];
+
+  const studioUi = `
+    <div class="pr-sec">
+      <div class="pr-sec-t"><span>1. Fondo de estudio</span>${o.bgPreset==='custom'?`<input type="color" data-a="prcolor" value="${esc(o.customBg||'#f3f4f6')}" style="width:34px;height:22px;padding:0;margin:0;border:0;cursor:pointer">`:''}</div>
+      <div class="pr-tpls">
+        ${tpls.map(([id,lbl,st])=>`<button type="button" class="pr-tpl ${o.bgPreset===id?'on':''}" data-a="prbg" data-v="${id}"><span class="pr-sw" style="${st}"></span><span>${lbl}</span></button>`).join('')}
+      </div>
     </div>
-    <div class="ai-sliders">
-      <div class="ai-sl">
-        <label><span>Ángulo (rotar)</span><span>${o.angleDeg>0?'+'+o.angleDeg:o.angleDeg}°</span></label>
-        <input type="range" min="-30" max="30" step="1" data-a="aislider" data-k="angleDeg" value="${o.angleDeg}">
+
+    <div class="pr-sec">
+      <div class="pr-sec-t"><span>2. Sombra y retoque automático</span></div>
+      <div class="pr-pills">
+        <button type="button" class="pr-pill ${o.shadow==='contact'?'on':''}" data-a="prshadow" data-v="contact">🌑 Sombra de contacto</button>
+        <button type="button" class="pr-pill ${o.shadow==='drop'?'on':''}" data-a="prshadow" data-v="drop">☁️ Sombra flotante</button>
+        <button type="button" class="pr-pill ${o.shadow==='none'?'on':''}" data-a="prshadow" data-v="none">Sin sombra</button>
+        <button type="button" class="pr-pill ${o.relight?'on':''}" data-a="prrelight">💡 Auto-luz estudio</button>
+        <button type="button" class="pr-pill ${o.square?'on':''}" data-a="prformat">⬜ Cuadrado 1:1</button>
       </div>
-      <div class="ai-sl">
-        <label><span>Perspectiva / Ángulo cámara</span><span>${o.tiltX>0?'+'+o.tiltX:o.tiltX}°</span></label>
-        <input type="range" min="-25" max="25" step="1" data-a="aislider" data-k="tiltX" value="${o.tiltX}">
-      </div>
-      <div class="ai-sl">
-        <label><span>Luces / Intensidad</span><span>${o.vibrance>0?'+'+o.vibrance:o.vibrance}%</span></label>
-        <input type="range" min="-30" max="60" step="2" data-a="aislider" data-k="vibrance" value="${o.vibrance}">
-      </div>
-      <div class="ai-sl">
-        <label><span>Nitidez</span><span>${o.sharpen}%</span></label>
-        <input type="range" min="0" max="100" step="5" data-a="aislider" data-k="sharpen" value="${o.sharpen}">
+    </div>
+
+    <div class="pr-sec">
+      <div class="pr-sec-t"><span>3. Encuadre, ángulo y luz manual</span></div>
+      <div class="ai-sliders">
+        <div class="ai-sl">
+          <label><span>Tamaño objeto</span><span>${o.scalePct}%</span></label>
+          <input type="range" min="50" max="95" step="1" data-a="aislider" data-k="scalePct" value="${o.scalePct}">
+        </div>
+        <div class="ai-sl">
+          <label><span>Enderezar ángulo</span><span>${o.angleDeg>0?'+'+o.angleDeg:o.angleDeg}°</span></label>
+          <input type="range" min="-25" max="25" step="1" data-a="aislider" data-k="angleDeg" value="${o.angleDeg}">
+        </div>
+        <div class="ai-sl">
+          <label><span>Brillo / Luz</span><span>${o.brightness>0?'+'+o.brightness:o.brightness}</span></label>
+          <input type="range" min="-30" max="40" step="2" data-a="aislider" data-k="brightness" value="${o.brightness}">
+        </div>
+        <div class="ai-sl">
+          <label><span>Contraste</span><span>${o.contrast>0?'+'+o.contrast:o.contrast}</span></label>
+          <input type="range" min="-20" max="40" step="2" data-a="aislider" data-k="contrast" value="${o.contrast}">
+        </div>
       </div>
     </div>
     ${aiDraft.statusMsg?`<div class="ai-status">${esc(aiDraft.statusMsg)}</div>`:''}`;
 
   if(!baseSrc){
     return `<div class="ai-box" id="aiBox">
-      <div class="row"><b>✨ Editor de fotos gratis (IA local + Ángulo + Luces)</b><span class="mu">Sube o selecciona una imagen arriba</span></div>
-      ${controls}
+      <div class="pr-hdr">
+        <div><b>Estudio Fotográfico de Producto</b> <span class="pr-badge">ESTILO PHOTOROOM · GRATIS</span></div>
+        <span class="mu">Sube una foto arriba para recortar el objeto automáticamente</span>
+      </div>
+      ${studioUi}
     </div>`;
   }
 
   return `<div class="ai-box" id="aiBox">
-    <div class="row"><b>✨ Editor de fotos gratis (IA local + Ángulo + Luces)</b><span class="mu">${aiDraft.busy?'Procesando…':(outSrc?'Lista para guardar':'Listo para aplicar')}</span></div>
-    ${controls}
-    <div class="row" style="justify-content:flex-start">
-      <button type="button" class="btn org sm" data-a="aigen" ${aiDraft.busy?'disabled':''}>${aiDraft.busy?'Procesando…':'✨ Aplicar mejoras'}</button>
-      <button type="button" class="btn sec sm" data-a="aidownload" data-v="orig">⬇ Descargar original</button>
-      ${outSrc?`<button type="button" class="btn sec sm" data-a="aidownload" data-v="edit">⬇ Descargar editada</button>`:''}
-      ${outSrc?`<button type="button" class="btn sec sm" data-a="aiclear">Restablecer</button>`:''}
+    <div class="pr-hdr">
+      <div><b>Estudio Fotográfico de Producto</b> <span class="pr-badge">ESTILO PHOTOROOM · GRATIS</span></div>
+      <span class="mu">${aiDraft.busy?'Procesando estudio…':(outSrc?'Lista para guardar':'Pulsa Recortar y crear estudio')}</span>
+    </div>
+    ${studioUi}
+    <div class="row" style="justify-content:flex-start;margin-bottom:4px">
+      <button type="button" class="btn org sm" data-a="aigen" ${aiDraft.busy?'disabled':''}>${aiDraft.busy?'Procesando…':'✨ Recortar y crear estudio'}</button>
+      <button type="button" class="btn sec sm" data-a="aidownload" data-v="orig">⬇ Original</button>
+      ${outSrc?`<button type="button" class="btn sec sm" data-a="aidownload" data-v="edit">⬇ Descargar estudio</button>`:''}
+      ${outSrc?`<button type="button" class="btn sec sm" data-a="aiclear">Reiniciar</button>`:''}
     </div>
     <div class="ai-grid">
-      <div class="ai-pane"><small>Original</small><img src="${esc(baseSrc)}" alt="Original"></div>
-      <div class="ai-pane"><small>Resultado final</small>${outSrc?`<img src="${esc(outSrc)}" alt="Resultado">`:`<div class="mu" style="padding:52px 8px">Pulsa <b>Aplicar mejoras</b> para ver el resultado</div>`}</div>
+      <div class="ai-pane"><small>Foto original</small><img src="${esc(baseSrc)}" alt="Original"></div>
+      <div class="ai-pane"><small>Resultado Estudio</small>${outSrc?`<img src="${esc(outSrc)}" alt="Resultado">`:`<div class="mu" style="padding:70px 8px">Pulsa <b>✨ Recortar y crear estudio</b> para aislar el objeto y aplicar el fondo</div>`}</div>
     </div>
   </div>`;
 }
