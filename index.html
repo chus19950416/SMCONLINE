@@ -81,9 +81,9 @@ let sbLastError = '';
 
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
-const blank=()=>({set:{name:'SMC Online Stores',comm:8,cur:'$'},biz:[],prods:[]});
+const blank=()=>({set:{name:'SMC Online Stores',comm:8,cur:'L'},biz:[],prods:[]});
 let S=blank(),orders=[],cart={biz:null,items:{}},view='shop',atab='res',fb='all',q='',sort='rel',mp=0,role='visitor',bid=null,menu=false,lerr='',ed=null,done=null;
-const $=s=>document.querySelector(s),m=n=>S.set.cur+Number(n||0).toFixed(2);
+const $=s=>document.querySelector(s),m=n=>(S.set.cur||'L')+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
@@ -160,6 +160,8 @@ async function syncFromSupabase(silent){
 
     if(stRow&&stRow.data){
       S=Object.assign(blank(),stRow.data);
+      if(!S.set)S.set={name:'SMC Online Stores',comm:8,cur:'L'};
+      if(!S.set.cur||S.set.cur==='$')S.set.cur='L';
       lsSet('msm',S);
     }else if(S.biz.length||S.prods.length||S.set.ah){
       const payload=JSON.parse(JSON.stringify(S));
@@ -241,14 +243,14 @@ async function importCSV(f){
   toast(add+' nuevos, '+upd+' actualizados'+(skip?', '+skip+' omitidos':''));
   await save();
 }
-function pr(n){const[c,d]=Number(n||0).toFixed(2).split('.');return `<span class="pr"><small>${esc(S.set.cur)}</small>${c}<small>${d}</small></span>`}
+function pr(n){const[c,d]=Number(n||0).toFixed(2).split('.');const cf=Number(c).toLocaleString('en-US');return `<span class="pr"><small>${esc(S.set.cur||'L')}</small>${cf}<small>${d}</small></span>`}
 function shop(){
   const bs=S.biz;
   if(!bs.length)return '<div class="card">Aún no hay negocios registrados.'+(role==='admin'?' Ve a <b>Admin → Configuración</b> para cargar datos de ejemplo o a <b>Negocios</b> para crear el primero.':'')+'</div>';
   const cb=bs.find(b=>b.id===fb);
   const ps=S.prods.filter(p=>(fb==='all'||p.biz===fb)&&p.name.toLowerCase().includes(q.toLowerCase())&&bs.some(b=>b.id===p.biz)&&(!mp||p.price<=mp));
   if(sort==='lo')ps.sort((a,b)=>a.price-b.price);if(sort==='hi')ps.sort((a,b)=>b.price-a.price);
-  const side='<aside><b>Negocios</b>'+[['all','Todos'],...bs.map(b=>[b.id,b.emoji+' '+b.name])].map(([id,l])=>`<button class="sl ${fb===id?'on':''}" data-a="fb" data-v="${id}">${esc(l)}</button>`).join('')+`<br><b>Precio máximo</b><input type="number" data-a="mp" value="${mp||''}" placeholder="Sin límite"></aside>`;
+  const side='<aside><b>Negocios</b>'+[['all','Todos'],...bs.map(b=>[b.id,b.emoji+' '+b.name])].map(([id,l])=>`<button class="sl ${fb===id?'on':''}" data-a="fb" data-v="${id}">${esc(l)}</button>`).join('')+`<br><b>Precio máximo (${esc(S.set.cur||'L')})</b><input type="number" data-a="mp" value="${mp||''}" placeholder="Sin límite"></aside>`;
   let h=fb==='all'&&!q?`<div class="hero"><h2>Compra local en San Marcos</h2><p>Productos de los negocios de tu pueblo, pedidos directo por WhatsApp.</p></div>`:'';
   if(cb)h+=`<div class="note"><b>${esc(cb.emoji)} ${esc(cb.name)}</b><br>${esc(cb.desc)}</div>`;
   h+=`<div class="row" style="margin-bottom:10px"><span class="mu">${ps.length} resultado${ps.length===1?'':'s'}</span><select data-a="sort" style="width:auto;margin:0"><option value="rel" ${sort==='rel'?'selected':''}>Ordenar: destacados</option><option value="lo" ${sort==='lo'?'selected':''}>Precio: menor a mayor</option><option value="hi" ${sort==='hi'?'selected':''}>Precio: mayor a menor</option></select></div>`;
@@ -306,7 +308,7 @@ function adminV(){
   }
   if(atab==='biz'){
     const e=ed&&ed.t==='biz'?S.biz.find(b=>b.id===ed.id)||{}:{};
-    h+=`<div class="card"><b>${e.id?'Editar':'Nuevo'} negocio</b><br><label>Nombre</label><input id="bn" value="${esc(e.name)}"><label>Emoji</label><input id="be" value="${esc(e.emoji||'🏪')}"><label>Descripción</label><input id="bd" value="${esc(e.desc)}"><label>WhatsApp (con código de país)</label><input id="bp" inputmode="tel" value="${esc(e.phone)}"><button class="btn" data-a="sbiz" data-v="${esc(e.id||'')}">Guardar</button> ${e.id?'<button class="btn sec" data-a="cancel">Cancelar</button>':''}</div><br>`;
+    h+=`<div class="card"><b>${e.id?'Editar':'Nuevo'} negocio</b><br><label>Nombre</label><input id="bn" value="${esc(e.name)}"><label>Emoji</label><input id="be" value="${esc(e.emoji||'🏪')}"><label>Descripción</label><input id="bd" value="${esc(e.desc)}"><label>WhatsApp (con código de país, ej. 50499999999)</label><input id="bp" inputmode="tel" value="${esc(e.phone)}"><button class="btn" data-a="sbiz" data-v="${esc(e.id||'')}">Guardar</button> ${e.id?'<button class="btn sec" data-a="cancel">Cancelar</button>':''}</div><br>`;
     h+=S.biz.map(b=>`<div class="card row" style="margin-bottom:8px"><span>${esc(b.emoji)} <b>${esc(b.name)}</b><br><span class="mu">${esc(b.phone)} · ${b.user&&b.ch?'🔑 usuario: '+esc(b.user):'⚠️ sin acceso'} · ${S.prods.filter(p=>p.biz===b.id).length} productos</span></span><span><button class="btn sec sm" data-a="uacc" data-v="${b.id}">Acceso</button> <button class="btn sec sm" data-a="ebiz" data-v="${b.id}">Editar</button> <button class="btn red sm" data-a="dbiz" data-v="${b.id}">Borrar</button></span></div>`).join('');
   }
   if(atab==='usr'){
@@ -318,7 +320,7 @@ function adminV(){
   if(atab==='prod'){
     if(!S.biz.length)return h+'<div class="card">Primero crea un negocio.</div>';
     const e=ed&&ed.t==='prod'?S.prods.find(p=>p.id===ed.id)||{}:{};
-    h+=`<div class="card"><b>${e.id?'Editar':'Nuevo'} producto</b><br><label>Negocio</label><select id="pb">${SB.map(b=>`<option value="${b.id}" ${b.id===(e.biz||fb)?'selected':''}>${esc(b.name)}</option>`).join('')}</select><label>Nombre</label><input id="pn" value="${esc(e.name)}"><label>Precio</label><input id="pp" type="number" step="0.01" value="${esc(e.price)}"><label>Emoji</label><input id="pe" value="${esc(e.emoji||'🛍️')}"><label>Descripción</label><input id="pd" value="${esc(e.desc)}"><label>Imagen (opcional)</label>${imgSrc(e)?`<img src="${esc(imgSrc(e))}" alt="" style="width:90px;height:90px;object-fit:cover;border-radius:8px;display:block;margin:4px 0"><label style="display:block"><input type="checkbox" id="pix" style="width:auto;margin:0 6px 0 0">Quitar imagen</label>`:''}<input id="pi" type="file" accept="image/*"><button class="btn" data-a="sprod" data-v="${esc(e.id||'')}">Guardar</button> ${e.id?'<button class="btn sec" data-a="cancel">Cancelar</button>':''}</div><br>`;
+    h+=`<div class="card"><b>${e.id?'Editar':'Nuevo'} producto</b><br><label>Negocio</label><select id="pb">${SB.map(b=>`<option value="${b.id}" ${b.id===(e.biz||fb)?'selected':''}>${esc(b.name)}</option>`).join('')}</select><label>Nombre</label><input id="pn" value="${esc(e.name)}"><label>Precio (${esc(S.set.cur||'L')})</label><input id="pp" type="number" step="0.01" value="${esc(e.price)}"><label>Emoji</label><input id="pe" value="${esc(e.emoji||'🛍️')}"><label>Descripción</label><input id="pd" value="${esc(e.desc)}"><label>Imagen (opcional)</label>${imgSrc(e)?`<img src="${esc(imgSrc(e))}" alt="" style="width:90px;height:90px;object-fit:cover;border-radius:8px;display:block;margin:4px 0"><label style="display:block"><input type="checkbox" id="pix" style="width:auto;margin:0 6px 0 0">Quitar imagen</label>`:''}<input id="pi" type="file" accept="image/*"><button class="btn" data-a="sprod" data-v="${esc(e.id||'')}">Guardar</button> ${e.id?'<button class="btn sec" data-a="cancel">Cancelar</button>':''}</div><br>`;
     h+=`<div class="card row" style="margin-bottom:10px"><span><b>Importar / exportar</b><br><span class="mu">Archivo CSV (se abre en Excel). Columnas: nombre, precio, descripcion, emoji, agotado, imagen${sc?'':', negocio'}.</span></span><span><button class="btn sec sm" data-a="exp">Exportar</button> <label class="btn sec sm" style="display:inline-block;cursor:pointer">Importar<input type="file" id="imf" data-a="imp" accept=".csv,text/csv,text/plain" style="display:none"></label></span></div>`;
     h+=SP.map(p=>{const b=S.biz.find(x=>x.id===p.biz);return `<div class="card row" style="margin-bottom:8px"><span>${imgSrc(p)?`<img src="${esc(imgSrc(p))}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:6px;vertical-align:middle">`:esc(p.emoji)} <b>${esc(p.name)}</b> · ${m(p.price)}<br><span class="mu">${esc(b?b.name:'—')}${p.off?' · agotado':''}</span></span><span><button class="btn sec sm" data-a="toff" data-v="${p.id}">${p.off?'Disponible':'Agotado'}</button> <button class="btn sec sm" data-a="eprod" data-v="${p.id}">Editar</button> <button class="btn red sm" data-a="dprod" data-v="${p.id}">Borrar</button></span></div>`}).join('');
   }
@@ -326,7 +328,7 @@ function adminV(){
     h+=OR.length?[...OR].sort((a,b)=>b.ts-a.ts).map(o=>`<div class="card" style="margin-bottom:8px"><div class="row"><b>${esc(o.bizName)}</b><span class="badge">${esc(o.status)}</span></div><div class="mu">${new Date(o.ts).toLocaleString('es')} · #${esc(o.id)}</div>${o.items.map(i=>`<div>${esc(i.n)} × ${esc(i.name)}</div>`).join('')}<div>Total <b>${m(o.total)}</b> · comisión ${m(o.comm)}</div><select data-a="st" data-v="${o.id}">${['nuevo','entregado','cancelado'].map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select></div>`).join(''):'<div class="card">Aún no hay pedidos.</div>';
   }
   if(atab==='aj'){
-    h+=`<div class="card"><label>Tu comisión (%)</label><input id="sc" type="number" step="0.5" value="${esc(S.set.comm)}"><label>Símbolo de moneda</label><input id="sm" value="${esc(S.set.cur)}"><label>Contraseña de administrador (mínimo 6; vacío = no cambiar)</label><input id="sa" type="password" autocomplete="new-password"><button class="btn" data-a="sset">Guardar ajustes</button></div><br><div class="card"><b>Datos de ejemplo</b><p class="mu">Agrega 2 negocios de muestra (usuarios espiga y marys). Asígnales contraseña en Negocios → Editar para probar su acceso. Luego bórralos.</p><button class="btn sec" data-a="demo">Cargar ejemplo</button></div>`;
+    h+=`<div class="card"><label>Tu comisión (%)</label><input id="sc" type="number" step="0.5" value="${esc(S.set.comm)}"><label>Símbolo de moneda (Honduras: L)</label><input id="sm" value="${esc(S.set.cur||'L')}"><label>Contraseña de administrador (mínimo 6; vacío = no cambiar)</label><input id="sa" type="password" autocomplete="new-password"><button class="btn" data-a="sset">Guardar ajustes</button></div><br><div class="card"><b>Datos de ejemplo</b><p class="mu">Agrega 2 negocios de muestra (usuarios espiga y marys). Asígnales contraseña en Negocios → Editar para probar su acceso. Luego bórralos.</p><button class="btn sec" data-a="demo">Cargar ejemplo</button></div>`;
   }
   return h;
 }
@@ -380,10 +382,10 @@ document.addEventListener('click',async e=>{
   else if(a==='exp')return exportCSV();
   else if(a==='dprod'){S.prods=S.prods.filter(p=>p.id!==v||(role==='biz'&&p.biz!==bid));return save()}
   else if(a==='toff'){const p=S.prods.find(x=>x.id===v);if(p)p.off=!p.off;return save()}
-  else if(a==='sset'){const np=val('sa').trim();S.set=Object.assign({},S.set,{name:'SMC Online Stores',comm:parseFloat(val('sc'))||0,cur:val('sm')||'$'});if(np){if(np.length<6){toast('La contraseña debe tener al menos 6 caracteres');return}S.set.ah=await sha(np+'admin')}toast('Guardado ✓');return save()}
+  else if(a==='sset'){const np=val('sa').trim();S.set=Object.assign({},S.set,{name:'SMC Online Stores',comm:parseFloat(val('sc'))||0,cur:val('sm').trim()||'L'});if(np){if(np.length<6){toast('La contraseña debe tener al menos 6 caracteres');return}S.set.ah=await sha(np+'admin')}toast('Guardado ✓');return save()}
   else if(a==='demo'){const b1=uid(),b2=uid();
-    S.biz.push({id:b1,name:'Panadería La Espiga',emoji:'🥖',desc:'Pan fresco todos los días',phone:'5215550000001',user:'espiga'},{id:b2,name:'Abarrotes Doña Mary',emoji:'🛒',desc:'Todo para tu despensa',phone:'5215550000002',user:'marys'});
-    S.prods.push({id:uid(),biz:b1,name:'Pan dulce (pieza)',price:8,emoji:'🥐',desc:'Variedad del día'},{id:uid(),biz:b1,name:'Pastel de tres leches',price:250,emoji:'🍰',desc:'Mediano, 8 porciones'},{id:uid(),biz:b2,name:'Frijol 1 kg',price:32,emoji:'🫘',desc:'Frijol negro'},{id:uid(),biz:b2,name:'Aceite 1 L',price:48,emoji:'🛢️',desc:'Aceite vegetal'});
+    S.biz.push({id:b1,name:'Panadería La Espiga',emoji:'🥖',desc:'Pan fresco todos los días',phone:'50499990001',user:'espiga'},{id:b2,name:'Pulpería Doña Mary',emoji:'🛒',desc:'Todo para tu despensa',phone:'50499990002',user:'marys'});
+    S.prods.push({id:uid(),biz:b1,name:'Pan dulce (bolsa)',price:35,emoji:'🥐',desc:'Variedad del día'},{id:uid(),biz:b1,name:'Pastel de tres leches',price:450,emoji:'🍰',desc:'Mediano, 8 porciones'},{id:uid(),biz:b2,name:'Frijoles rojos 1 lb',price:22,emoji:'🫘',desc:'Frijol rojo de seda'},{id:uid(),biz:b2,name:'Manteca 1 lb',price:28,emoji:'🧈',desc:'Manteca vegetal'});
     return save()}
   render();
 });
@@ -433,7 +435,11 @@ function drawer(){
   return h+'</div>';
 }
 (async()=>{
-  S=lsGet('msm',blank());orders=lsGet('msm_o',[]);render();
+  S=lsGet('msm',blank());
+  if(!S.set)S.set={name:'SMC Online Stores',comm:8,cur:'L'};
+  if(!S.set.cur||S.set.cur==='$')S.set.cur='L';
+  orders=lsGet('msm_o',[]);
+  render();
   const client = await ensureSb();
   if(!client){render();return;}
   await syncFromSupabase();
