@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SMC Online Stores</title>
 <meta name="claude:search" content="SMC Online Stores: tienda en línea tipo mercado local donde varios negocios de un pueblo muestran su catálogo. Los clientes arman un carrito y envían el pedido por WhatsApp al negocio. Incluye panel de administrador con negocios, productos, pedidos y comisión. Parecido a un marketplace o directorio de comercios locales.">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--bg:#eaeded;--card:#fff;--tx:#0f1111;--mu:#565959;--bd:#d5d9d9;--ac:#007185;--price:#b12704;--yel:#ffd814;--org:#ffa41c;--nav:#131921;--nav2:#232f3e;--ok:#067d62;--soft:#f0f2f2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1214;--card:#1b2024;--tx:#e8eaeb;--mu:#9aa3a8;--bd:#333a40;--ac:#4cc3d9;--price:#ff8a65;--soft:#252b30;--nav:#0b0f13;--nav2:#161c22;--ok:#4ade80;color-scheme:dark}}
@@ -60,15 +61,70 @@ a.btn{display:inline-block;text-decoration:none}
 <main id="app"></main>
 <div id="dr"></div>
 <script>
+const SUPABASE_URL = 'https://uhlsvoewbmgwbpvhsncs.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVobHN2b2V3Ym1nd2JwdmhzbmNzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzU5NzEsImV4cCI6MjExMjg1MTk3MX0.3rw7dqk8j-mgmP-XJktEUr8Pb0w4xzgZ7L0BUIgel58';
+const sb = (window.supabase && SUPABASE_URL.startsWith('http')) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
 const blank=()=>({set:{name:'SMC Online Stores',comm:8,cur:'$'},biz:[],prods:[]});
-let S=blank(),db=null,admin=false,orders=[],cart={biz:null,items:{}},view='shop',atab='res',fb='all',q='',sort='rel',mp=0,assets=null,role='visitor',bid=null,menu=false,lf=null,lerr='',ed=null,done=null;
+let S=blank(),db=sb,admin=true,orders=[],cart={biz:null,items:{}},view='shop',atab='res',fb='all',q='',sort='rel',mp=0,role='visitor',bid=null,menu=false,lf=null,lerr='',ed=null,done=null;
 const $=s=>document.querySelector(s),m=n=>S.set.cur+Number(n||0).toFixed(2);
 const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2200)}
-async function save(){try{if(db)await db.doc('store/main').set(JSON.parse(JSON.stringify(S)));else lsSet('msm',S)}catch(e){toast('No se pudo guardar')}render()}
+
+const toDbOrder = o => ({
+  id: o.id,
+  biz: o.biz,
+  biz_name: o.bizName,
+  items: o.items,
+  total: Number(o.total || 0),
+  comm: Number(o.comm || 0),
+  status: o.status || 'nuevo',
+  ts: Number(o.ts || Date.now())
+});
+
+const fromDbOrder = r => ({
+  id: r.id,
+  biz: r.biz,
+  bizName: r.biz_name,
+  items: Array.isArray(r.items) ? r.items : [],
+  total: Number(r.total || 0),
+  comm: Number(r.comm || 0),
+  status: r.status || 'nuevo',
+  ts: Number(r.ts || 0)
+});
+
+async function save(){
+  lsSet('msm',S);
+  try{
+    if(sb){
+      const payload=JSON.parse(JSON.stringify(S));
+      const {error}=await sb.from('store_state').upsert({id:'main',data:payload,updated_at:new Date().toISOString()},{onConflict:'id'});
+      if(error)throw error;
+    }
+  }catch(e){toast('No se pudo guardar en Supabase')}
+  render();
+}
+
+async function syncFromSupabase(){
+  if(!sb)return;
+  try{
+    const {data:stRow,error:stErr}=await sb.from('store_state').select('data').eq('id','main').maybeSingle();
+    if(!stErr&&stRow&&stRow.data){
+      S=Object.assign(blank(),stRow.data);
+      lsSet('msm',S);
+    }
+    const {data:ordRows,error:ordErr}=await sb.from('orders').select('*').order('ts',{ascending:false});
+    if(!ordErr&&Array.isArray(ordRows)){
+      orders=ordRows.map(fromDbOrder);
+      lsSet('msm_o',orders);
+    }
+    render(true);
+  }catch(e){}
+}
+
 const val=id=>($('#'+id)||{}).value||'';
 
 function nav(){
@@ -76,20 +132,21 @@ function nav(){
   const w=$('#who');w.style.display=role==='visitor'?'none':'';w.textContent=role==='admin'?'👤 Admin':'🏪 '+((S.biz.find(b=>b.id===bid)||{}).name||'Mi negocio');
   $('#nav').innerHTML=`<button class="lnk ${view==='shop'&&fb==='all'?'on':''}" data-a="fb" data-v="all">Todos</button>`+S.biz.map(b=>`<button class="lnk ${view==='shop'&&fb===b.id?'on':''}" data-a="fb" data-v="${b.id}">${esc(b.emoji)} ${esc(b.name)}</button>`).join('');
 }
-const imgSrc=p=>{const u=(p&&p.img)||'';return /^[0-9a-f]{32}$/.test(u)?'/_blob/'+u:u.startsWith('data:image/')?u:''};
+const imgSrc=p=>{const u=(p&&p.img)||'';return u.startsWith('data:image/')||/^https?:\/\//.test(u)?u:''};
 const thumb=p=>imgSrc(p)?`<img src="${esc(imgSrc(p))}" alt="">`:esc(p.emoji);
 function shrink(f,max,q){return new Promise((ok,no)=>{const r=new FileReader();r.onerror=()=>no(new Error('No se pudo leer la imagen'));r.onload=()=>{const im=new Image();im.onerror=()=>no(new Error('Imagen no válida'));im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?ok(b):no(new Error('No se pudo procesar la imagen')),'image/jpeg',q)};im.src=r.result};r.readAsDataURL(f)})}
 async function upImg(f){
-  if(assets){const b=await shrink(f,900,.82);const r=await assets.upload(b);return r.id}
-  if(!db){const b=await shrink(f,400,.6);return await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(new Error('No se pudo leer la imagen'));r.readAsDataURL(b)})}
-  throw new Error('Tu cuenta no tiene permiso para subir imágenes')
+  const b=await shrink(f,450,.65);
+  return await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(new Error('No se pudo leer la imagen'));r.readAsDataURL(b)});
 }
 const q2=x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"';
 async function exportCSV(){
   const sc=role==='biz'?bid:null,ps=S.prods.filter(p=>!sc||p.biz===sc);
   const H=['nombre','precio','descripcion','emoji','agotado','imagen'].concat(sc?[]:['negocio']);
-  const rows=[H.map(q2).join(',')].concat(ps.map(p=>{const b=S.biz.find(x=>x.id===p.biz)||{};const r=[p.name,p.price,p.desc,p.emoji,p.off?'si':'no',/^[0-9a-f]{32}$/.test(p.img||'')?p.img:''];if(!sc)r.push(b.name);return r.map(q2).join(',')}));
-  try{const d=await claude.use('downloads');if(!d)throw 0;await d.save({filename:'productos.csv',data:'\ufeff'+rows.join('\r\n')});toast('Archivo listo ✓')}catch(e){if(e&&e.code==='declined')return;toast('No se puede descargar desde aquí')}
+  const rows=[H.map(q2).join(',')].concat(ps.map(p=>{const b=S.biz.find(x=>x.id===p.biz)||{};const r=[p.name,p.price,p.desc,p.emoji,p.off?'si':'no',/^https?:\/\//.test(p.img||'')?p.img:''];if(!sc)r.push(b.name);return r.map(q2).join(',')}));
+  const blob=new Blob(['\ufeff'+rows.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='productos.csv';document.body.appendChild(a);a.click();a.remove();
+  toast('Archivo listo ✓');
 }
 function parseCSV(t){
   t=t.replace(/^\ufeff/,'');const f=t.split(/\r?\n/)[0]||'';const d=(f.match(/;/g)||[]).length>(f.match(/,/g)||[]).length?';':',';
@@ -115,7 +172,7 @@ async function importCSV(f){
     if(!sc&&g('negocio')){const b=S.biz.find(x=>x.name.toLowerCase()===g('negocio').toLowerCase());if(!b){skip++;continue}biz=b.id}
     if(!name||!(price>0)||!biz){skip++;continue}
     const o={biz,name,price,desc:g('descripcion'),emoji:g('emoji')||'🛍️',off:/^(si|sí|1|true|x)$/i.test(g('agotado'))};
-    const im=g('imagen');if(/^[0-9a-f]{32}$/.test(im))o.img=im;
+    const im=g('imagen');if(/^https?:\/\//.test(im)||im.startsWith('data:image/'))o.img=im;
     const old=S.prods.find(p=>p.biz===biz&&p.name.toLowerCase()===name.toLowerCase());
     if(old){Object.assign(old,o);upd++}else{S.prods.push(Object.assign({id:uid()},o));add++}
   }
@@ -153,7 +210,9 @@ async function order(){
   const items=Object.entries(cart.items).map(([id,n])=>{const p=S.prods.find(x=>x.id===id);return p&&{name:p.name,price:p.price,n}}).filter(Boolean);
   const total=items.reduce((a,i)=>a+i.price*i.n,0);
   const o={id:uid(),biz:b.id,bizName:b.name,items,total,comm:+(total*S.set.comm/100).toFixed(2),status:'nuevo',ts:Date.now()};
-  try{if(db)await db.doc('orders/'+o.id).set(o);else{orders.push(o);lsSet('msm_o',orders)}}catch(e){}
+  orders.unshift(o);
+  lsSet('msm_o',orders);
+  try{if(sb)await sb.from('orders').insert(toDbOrder(o))}catch(e){}
   const msg=`Hola ${b.name}, quiero hacer un pedido:\n`+items.map(i=>`• ${i.n} x ${i.name} (${m(i.price*i.n)})`).join('\n')+`\nTotal: ${m(total)}\nNombre: ${name}\nTel: ${phone}\n${note?'Entrega: '+note:''}\n(Pedido #${o.id} vía SMC Online Stores)`;
   done={bizName:b.name,link:'https://wa.me/'+b.phone.replace(/\D/g,'')+'?text='+encodeURIComponent(msg)};
   cart={biz:null,items:{}};render();
@@ -162,7 +221,7 @@ const live=()=>orders.filter(o=>o.status!=='cancelado');
 function adminV(){
   const sc=role==='biz'?bid:null;const T=sc?[['res','Resumen'],['prod','Productos'],['ped','Pedidos']]:[['res','🏠 Inicio'],['biz','🏪 Negocios'],['usr','👥 Usuarios'],['prod','📦 Productos'],['ped','🧾 Pedidos'],['aj','⚙️ Configuración']];const OR=orders.filter(o=>!sc||o.biz===sc),SB=S.biz.filter(b=>!sc||b.id===sc),SP=S.prods.filter(p=>!sc||p.biz===sc);
   let h=(sc?'<h3 style="margin:0 0 8px">🏪 Panel de '+esc((S.biz.find(b=>b.id===sc)||{}).name)+'</h3>':'<h3 style="margin:0 0 8px">⚙️ Módulo de administrador</h3>')+'<div class="chips">'+T.map(([k,l])=>`<button class="tab ${atab===k?'on':''}" data-a="atab" data-v="${k}">${l}</button>`).join('')+'</div>';
-  if(!db)h+='<div class="note">Modo local: los datos se guardan solo en este navegador.</div>';
+  if(!sb)h+='<div class="note">Modo local: los datos se guardan solo en este navegador.</div>';
   if(atab==='res'){
     if(!sc)h+='<div class="grid" style="margin-bottom:12px">'+[['biz','🏪','Negocios',S.biz.length],['usr','👥','Usuarios',S.biz.filter(b=>b.user&&b.ch).length],['prod','📦','Productos',S.prods.length],['ped','🧾','Pedidos',orders.length],['aj','⚙️','Configuración','']].map(([k,i,t,n])=>`<button class="card qk" data-a="atab" data-v="${k}"><span style="font-size:26px">${i}</span><br><b>${t}</b><div class="mu">${n}</div></button>`).join('')+'</div>';
     const L=OR.filter(o=>o.status!=='cancelado'),v=L.reduce((a,o)=>a+o.total,0),c=L.reduce((a,o)=>a+o.comm,0);
@@ -202,7 +261,7 @@ function render(soft){
   a.innerHTML=view==='shop'?shop():view==='cart'?cartV():adminV();
 }
 document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;view='shop';done=null;$('#app').innerHTML=shop();nav()}});
-document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.a==='imp'){const f=t.files[0];t.value='';if(f)await importCSV(f);return}if(t.dataset.a==='usel'){ed={t:'usr',id:t.value};return render()}if(t.dataset.a==='sort'){sort=t.value;return render()}if(t.dataset.a==='mp'){mp=parseFloat(t.value)||0;return render()}if(t.dataset.a==='st'){const o=orders.find(x=>x.id===t.dataset.v);if(!o)return;o.status=t.value;try{if(db)await db.doc('orders/'+o.id).update({status:t.value});else lsSet('msm_o',orders)}catch(x){toast('No se pudo actualizar')}render()}});
+document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.a==='imp'){const f=t.files[0];t.value='';if(f)await importCSV(f);return}if(t.dataset.a==='usel'){ed={t:'usr',id:t.value};return render()}if(t.dataset.a==='sort'){sort=t.value;return render()}if(t.dataset.a==='mp'){mp=parseFloat(t.value)||0;return render()}if(t.dataset.a==='st'){const o=orders.find(x=>x.id===t.dataset.v);if(!o)return;o.status=t.value;lsSet('msm_o',orders);try{if(sb){const {error}=await sb.from('orders').update({status:t.value}).eq('id',o.id);if(error)throw error}}catch(x){toast('No se pudo actualizar en Supabase')}render()}});
 document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-a]');if(!t||t.tagName==='SELECT'||t.tagName==='INPUT')return;
   const a=t.dataset.a,v=t.dataset.v;
@@ -276,8 +335,7 @@ async function login(){
   try{
     if(!u||!c)lerr='Escribe tu usuario y contraseña';
     else if(u==='admin'){
-      if(db&&!admin)lerr='Esta cuenta no tiene permisos de administrador.';
-      else if(!S.set.ah){if(c!=='1234')lerr='Contraseña incorrecta. La inicial es 1234; cámbiala en Ajustes.';else{role='admin';bid=null;view='admin';atab='res';menu=false;lerr=''}}
+      if(!S.set.ah){if(c!=='1234')lerr='Contraseña incorrecta. La inicial es 1234; cámbiala en Ajustes.';else{role='admin';bid=null;view='admin';atab='res';menu=false;lerr=''}}
       else if((await sha(c+'admin'))!==S.set.ah)lerr='Contraseña incorrecta';
       else{role='admin';bid=null;view='admin';atab='res';menu=false;lerr=''}
     }else{
@@ -299,18 +357,12 @@ function drawer(){
 }
 (async()=>{
   S=lsGet('msm',blank());orders=lsGet('msm_o',[]);admin=true;render();
-  try{
-    if(typeof claude==='undefined')return;
-    db=await Promise.race([claude.use('db'),new Promise(r=>setTimeout(()=>r(null),10000))]);
-    if(!db)return;
-    S=blank();
-    let u=null;try{u=await claude.use('user')}catch(e){}
-    admin=!!(u&&await u.canEdit());
-    try{assets=await claude.use('assets')}catch(e){}
-    db.doc('store/main').onSnapshot(s=>{S=s.exists?Object.assign(blank(),JSON.parse(JSON.stringify(s.data()))):blank();render(true)},()=>{});
-    db.collection('orders').onSnapshot(s=>{orders=s.docs.map(d=>d.data());render(true)},()=>{});
-    render();
-  }catch(e){}
+  if(!sb)return;
+  await syncFromSupabase();
+  sb.channel('smc-realtime')
+    .on('postgres_changes',{event:'*',schema:'public',table:'store_state'},()=>syncFromSupabase())
+    .on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>syncFromSupabase())
+    .subscribe();
 })();
 </script>
 </body>
