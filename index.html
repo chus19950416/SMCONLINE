@@ -60,10 +60,11 @@ a.btn{display:inline-block;text-decoration:none}
 .ai-chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin:0}
 .ai-chk input{width:auto;margin:0}
 @media(max-width:600px){.ai-grid{grid-template-columns:1fr}}
-.ai-sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:8px 0}
+.ai-sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0}
 .ai-sl{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px}
 .ai-sl label{display:flex;justify-content:space-between;font-size:12px;color:var(--mu);margin-bottom:4px}
 .ai-sl input[type="range"]{margin:0;padding:0;border:0;background:transparent}
+.ai-status{font-size:12px;color:var(--ac);margin:4px 0 6px}
 
 </style>
 </head>
@@ -355,23 +356,6 @@ function render(soft){
 }
 document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;view='shop';done=null;$('#app').innerHTML=shop();nav()}});
 document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.a==='imp'){const f=t.files[0];t.value='';if(f)await importCSV(f);return}if(t.dataset.a==='usel'){ed={t:'usr',id:t.value};return render()}if(t.dataset.a==='sort'){sort=t.value;return render()}if(t.dataset.a==='mp'){mp=parseFloat(t.value)||0;return render()}if(t.dataset.a==='st'){const o=orders.find(x=>x.id===t.dataset.v);if(!o)return;o.status=t.value;lsSet('msm_o',orders);const client=await ensureSb();try{if(client){const {error}=await client.from('orders').update({status:t.value}).eq('id',o.id);if(error)throw error;sbStatus='online';sbLastError=''}}catch(x){sbStatus='error';sbLastError=(x&&x.message)?x.message:String(x);toast('Error Supabase: '+sbLastError)}render()}
-  else if(t.dataset.a==='aiopt'){
-    const k=t.dataset.k;
-    const curPr=(ed&&ed.t==='prod')?S.prods.find(x=>x.id===ed.id):null;
-    const base=aiDraft.src||(curPr?imgSrc(curPr):'');
-    if(k){
-      aiDraft.opts[k]=t.checked;
-      if(base){
-        aiDraft.src=base;
-        aiDraft.busy=true;
-        syncAiSlot();
-        try{aiDraft.enhanced=await enhanceProductImage(base,aiDraft.opts)}catch(err){toast(err.message)}
-        aiDraft.busy=false;
-        syncAiSlot();
-      }
-    }
-    return;
-  }
   else if(t.dataset.a==='aislider'){
     const k=t.dataset.k;
     const curPr=(ed&&ed.t==='prod')?S.prods.find(x=>x.id===ed.id):null;
@@ -389,16 +373,29 @@ document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.a==='
     }
     return;
   }
+  else if(t.dataset.a==='aiopt'){
+    const k=t.dataset.k;
+    const curPr=(ed&&ed.t==='prod')?S.prods.find(x=>x.id===ed.id):null;
+    const base=aiDraft.src||(curPr?imgSrc(curPr):'');
+    if(k){
+      aiDraft.opts[k]=t.checked;
+      if(base){
+        aiDraft.src=base;
+        aiDraft.busy=true;
+        syncAiSlot();
+        try{aiDraft.enhanced=await enhanceProductImage(base,aiDraft.opts)}catch(err){toast(err.message)}
+        aiDraft.busy=false;
+        syncAiSlot();
+      }
+    }
+    return;
+  }
   else if(t.id==='pi'&&t.files&&t.files[0]){
     try{
       const dataUrl=await upImg(t.files[0]);
       aiDraft.src=dataUrl;
       aiDraft.enhanced='';
-      aiDraft.busy=true;
-      syncAiSlot();
-      aiDraft.enhanced=await enhanceProductImage(dataUrl,aiDraft.opts);
       aiDraft.busy=false;
-      toast('Ajustes aplicados ✓');
       syncAiSlot();
     }catch(err){
       aiDraft.busy=false;
@@ -499,28 +496,48 @@ document.addEventListener('click',async e=>{
   render();
 });
 
+let imglyRemoveBgFn = null;
+
+async function getImglyRemoveBg(){
+  if(imglyRemoveBgFn) return imglyRemoveBgFn;
+  const mod = await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
+  imglyRemoveBgFn = mod.default || mod.removeBackground;
+  if(typeof imglyRemoveBgFn !== 'function') throw new Error('No se pudo cargar el modelo IA de recorte');
+  return imglyRemoveBgFn;
+}
+
 let aiDraft = {
   src: '',
+  cutout: '',
   enhanced: '',
   busy: false,
+  statusMsg: '',
   opts: {
+    aiCutout: true,
+    whiteBg: true,
     autoLevels: true,
-    cleanBg: true,
+    angleDeg: 0,
+    tiltX: 0,
     vibrance: 18,
-    sharpen: 55
+    sharpen: 45
   }
 };
 
 function resetAiDraft(imgUrl){
   aiDraft = {
     src: imgUrl || '',
+    cutout: '',
     enhanced: '',
     busy: false,
+    statusMsg: '',
     opts: {
+      aiCutout: true,
+      whiteBg: true,
       autoLevels: true,
-      cleanBg: true,
+      angleDeg: 0,
+      tiltX: 0,
       vibrance: 18,
-      sharpen: 55
+      sharpen: 45
     }
   };
 }
@@ -529,39 +546,17 @@ function clampByte(n){
   return n < 0 ? 0 : (n > 255 ? 255 : Math.round(n));
 }
 
-function colorDist(r1,g1,b1,r2,g2,b2){
-  return Math.hypot(r1-r2,g1-g2,b1-b2);
-}
-
-function sampleEdgeBg(data, w, h){
-  let rSum=0, gSum=0, bSum=0, count=0;
-  const stepX = Math.max(1, Math.floor(w / 32));
-  const stepY = Math.max(1, Math.floor(h / 32));
-  for(let x=0; x<w; x+=stepX){
-    for(const y of [0, Math.min(h-1, 4), Math.max(0, h-5), h-1]){
-      const i=(y*w+x)*4;
-      rSum+=data[i]; gSum+=data[i+1]; bSum+=data[i+2]; count++;
-    }
-  }
-  for(let y=0; y<h; y+=stepY){
-    for(const x of [0, Math.min(w-1, 4), Math.max(0, w-5), w-1]){
-      const i=(y*w+x)*4;
-      rSum+=data[i]; gSum+=data[i+1]; bSum+=data[i+2]; count++;
-    }
-  }
-  return [rSum/count, gSum/count, bSum/count];
-}
-
-// Photoshop "Levels" (Niveles): recorta extremos (1% sombras y 1% luces) y estira el rango tonal
 function applyPhotoshopLevels(data, clipPct){
   const len = data.length;
   const hist = new Uint32Array(256);
   let totalPx = 0;
   for(let i=0; i<len; i+=4){
+    if(data[i+3] < 20) continue;
     const lum = Math.round(0.299*data[i] + 0.587*data[i+1] + 0.114*data[i+2]);
     hist[lum]++;
     totalPx++;
   }
+  if(!totalPx) return;
   const clipCount = Math.floor(totalPx * (clipPct / 100));
   let acc = 0, blackPt = 0;
   for(let i=0; i<256; i++){
@@ -576,24 +571,25 @@ function applyPhotoshopLevels(data, clipPct){
   }
   if(whitePt <= blackPt + 8){ blackPt = 0; whitePt = 255; }
   const invRange = 255 / (whitePt - blackPt);
-  const gamma = 0.94; // ligera apertura de medios tonos tipo curva comercial
+  const gamma = 0.94;
   const lut = new Uint8Array(256);
   for(let i=0; i<256; i++){
     const norm = Math.max(0, Math.min(1, (i - blackPt) * invRange));
     lut[i] = clampByte(Math.pow(norm, gamma) * 255);
   }
   for(let i=0; i<len; i+=4){
+    if(data[i+3] < 20) continue;
     data[i]   = lut[data[i]];
     data[i+1] = lut[data[i+1]];
     data[i+2] = lut[data[i+2]];
   }
 }
 
-// Photoshop "Vibrance" (Intensidad): sube colores apagados sin quemar tonos ya saturados
 function applyPhotoshopVibrance(data, amountPct){
   if(!amountPct) return;
   const amt = amountPct / 100;
   for(let i=0; i<data.length; i+=4){
+    if(data[i+3] < 20) continue;
     const r = data[i], g = data[i+1], b = data[i+2];
     const maxC = Math.max(r, g, b);
     const minC = Math.min(r, g, b);
@@ -606,62 +602,9 @@ function applyPhotoshopVibrance(data, amountPct){
   }
 }
 
-// Photoshop "Cleanup / White Matting" (limpieza de fondo perimetral conectado a bordes hacia blanco puro #FFFFFF)
-function applyPhotoshopWhiteMatte(data, w, h){
-  const [br, bg, bb] = sampleEdgeBg(data, w, h);
-  const visited = new Uint8Array(w * h);
-  const queue = new Int32Array(w * h);
-  let head = 0, tail = 0;
-  const tol = 44;
-
-  const matchesBg = idx => {
-    const p = idx * 4;
-    return colorDist(data[p], data[p+1], data[p+2], br, bg, bb) <= tol;
-  };
-
-  for(let x=0; x<w; x++){
-    const tIdx = x, bIdx = (h-1)*w + x;
-    if(matchesBg(tIdx) && !visited[tIdx]){ visited[tIdx]=1; queue[tail++]=tIdx; }
-    if(matchesBg(bIdx) && !visited[bIdx]){ visited[bIdx]=1; queue[tail++]=bIdx; }
-  }
-  for(let y=0; y<h; y++){
-    const lIdx = y*w, rIdx = y*w + (w-1);
-    if(matchesBg(lIdx) && !visited[lIdx]){ visited[lIdx]=1; queue[tail++]=lIdx; }
-    if(matchesBg(rIdx) && !visited[rIdx]){ visited[rIdx]=1; queue[tail++]=rIdx; }
-  }
-
-  while(head < tail){
-    const idx = queue[head++];
-    const x = idx % w, y = (idx - x) / w;
-    if(x > 0){ const ni = idx - 1; if(!visited[ni] && matchesBg(ni)){ visited[ni]=1; queue[tail++]=ni; } }
-    if(x < w-1){ const ni = idx + 1; if(!visited[ni] && matchesBg(ni)){ visited[ni]=1; queue[tail++]=ni; } }
-    if(y > 0){ const ni = idx - w; if(!visited[ni] && matchesBg(ni)){ visited[ni]=1; queue[tail++]=ni; } }
-    if(y < h-1){ const ni = idx + w; if(!visited[ni] && matchesBg(ni)){ visited[ni]=1; queue[tail++]=ni; } }
-  }
-
-  // Suavizado de borde (feather 1px) para evitar halos duros al pasar a blanco puro
-  for(let i=0; i<w*h; i++){
-    const p = i * 4;
-    if(visited[i]){
-      data[p] = 255; data[p+1] = 255; data[p+2] = 255;
-    }else{
-      const x = i % w, y = (i - x) / w;
-      const touchesBg = (x>0 && visited[i-1]) || (x<w-1 && visited[i+1]) || (y>0 && visited[i-w]) || (y<h-1 && visited[i+w]);
-      if(touchesBg){
-        const d = colorDist(data[p], data[p+1], data[p+2], br, bg, bb);
-        const mix = Math.max(0, Math.min(0.6, 1 - (d / (tol * 1.5))));
-        data[p]   = clampByte(data[p]*(1-mix) + 255*mix);
-        data[p+1] = clampByte(data[p+1]*(1-mix) + 255*mix);
-        data[p+2] = clampByte(data[p+2]*(1-mix) + 255*mix);
-      }
-    }
-  }
-}
-
-// Photoshop "Unsharp Mask" (Máscara de enfoque): realza bordes con umbral para no amplificar ruido
 function applyPhotoshopUnsharpMask(ctx, w, h, amountPct){
   if(!amountPct || amountPct <= 0) return;
-  const amount = (amountPct / 100) * 1.35;
+  const amount = (amountPct / 100) * 1.25;
   const threshold = 6;
 
   const orig = ctx.getImageData(0, 0, w, h);
@@ -670,11 +613,12 @@ function applyPhotoshopUnsharpMask(ctx, w, h, amountPct){
   const blurCanvas = document.createElement('canvas');
   blurCanvas.width = w; blurCanvas.height = h;
   const bCtx = blurCanvas.getContext('2d');
-  bCtx.filter = 'blur(1.2px)';
+  bCtx.filter = 'blur(1.1px)';
   bCtx.drawImage(ctx.canvas, 0, 0, w, h);
   const bData = bCtx.getImageData(0, 0, w, h).data;
 
   for(let i=0; i<oData.length; i+=4){
+    if(oData[i+3] < 20) continue;
     for(let c=0; c<3; c++){
       const diff = oData[i+c] - bData[i+c];
       if(Math.abs(diff) >= threshold){
@@ -685,50 +629,114 @@ function applyPhotoshopUnsharpMask(ctx, w, h, amountPct){
   ctx.putImageData(orig, 0, 0);
 }
 
-async function enhanceProductImage(srcUrl, opts){
+function loadImageElement(srcUrl){
   return new Promise((resolve, reject)=>{
-    if(!srcUrl) return reject(new Error('Selecciona o sube una imagen primero'));
     const im = new Image();
     if(/^https?:\/\//.test(srcUrl)) im.crossOrigin = 'anonymous';
-    im.onerror = ()=>reject(new Error('No se pudo cargar la imagen para editar'));
-    im.onload = ()=>{
-      try{
-        const maxDim = 800;
-        const scale = Math.min(1, maxDim / Math.max(im.width||1, im.height||1));
-        const w = Math.max(1, Math.round((im.width||450) * scale));
-        const h = Math.max(1, Math.round((im.height||450) * scale));
-
-        const c = document.createElement('canvas');
-        c.width = w; c.height = h;
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, w, h);
-        ctx.drawImage(im, 0, 0, w, h);
-
-        const cfg = opts || { autoLevels: true, cleanBg: true, vibrance: 18, sharpen: 55 };
-
-        try{
-          const imgObj = ctx.getImageData(0, 0, w, h);
-          const px = imgObj.data;
-          if(cfg.autoLevels) applyPhotoshopLevels(px, 1);
-          if(cfg.vibrance) applyPhotoshopVibrance(px, cfg.vibrance);
-          if(cfg.cleanBg) applyPhotoshopWhiteMatte(px, w, h);
-          ctx.putImageData(imgObj, 0, 0);
-
-          if(cfg.sharpen) applyPhotoshopUnsharpMask(ctx, w, h, cfg.sharpen);
-        }catch(pxErr){
-          console.warn('Ajuste de píxeles limitado por CORS:', pxErr);
-        }
-
-        const outUrl = c.toDataURL('image/jpeg', 0.84);
-        if(!outUrl || outUrl === 'data:,') return reject(new Error('No se pudo generar la foto editada'));
-        resolve(outUrl);
-      }catch(err){
-        reject(err);
-      }
-    };
+    im.onerror = ()=>reject(new Error('No se pudo cargar la imagen'));
+    im.onload = ()=>resolve(im);
     im.src = srcUrl;
   });
+}
+
+async function runAiCutout(srcUrl){
+  const removeBg = await getImglyRemoveBg();
+  const blob = await removeBg(srcUrl, { model: 'small' });
+  return await new Promise((resolve, reject)=>{
+    const r = new FileReader();
+    r.onload = ()=>resolve(String(r.result || ''));
+    r.onerror = ()=>reject(new Error('No se pudo leer el recorte IA'));
+    r.readAsDataURL(blob);
+  });
+}
+
+// Aplica rotación (ángulo), corrección de inclinación/perspectiva horizontal, luces y enfoque
+async function enhanceProductImage(srcUrl, opts){
+  if(!srcUrl) throw new Error('Selecciona o sube una imagen primero');
+  const cfg = opts || aiDraft.opts;
+
+  let workingSrc = srcUrl;
+  if(cfg.aiCutout){
+    if(aiDraft.cutout && aiDraft.cutoutSource === srcUrl){
+      workingSrc = aiDraft.cutout;
+    }else{
+      aiDraft.statusMsg = 'Recortando objeto con IA en el navegador (1ª vez descarga modelo)…';
+      syncAiSlot();
+      const cutUrl = await runAiCutout(srcUrl);
+      aiDraft.cutout = cutUrl;
+      aiDraft.cutoutSource = srcUrl;
+      workingSrc = cutUrl;
+    }
+  }
+
+  aiDraft.statusMsg = 'Aplicando ángulo, perspectiva y luces…';
+  syncAiSlot();
+
+  const im = await loadImageElement(workingSrc);
+  const maxDim = 800;
+  const scale = Math.min(1, maxDim / Math.max(im.width||1, im.height||1));
+  const w = Math.max(1, Math.round((im.width||450) * scale));
+  const h = Math.max(1, Math.round((im.height||450) * scale));
+
+  // Paso 1: Rotación de ángulo + corrección de perspectiva/inclinación horizontal en canvas transparente
+  const angleRad = ((Number(cfg.angleDeg) || 0) * Math.PI) / 180;
+  const skewTan = Math.tan(((Number(cfg.tiltX) || 0) * Math.PI) / 180);
+
+  const tCanvas = document.createElement('canvas');
+  tCanvas.width = w; tCanvas.height = h;
+  const tCtx = tCanvas.getContext('2d');
+
+  tCtx.save();
+  tCtx.translate(w / 2, h / 2);
+  tCtx.rotate(angleRad);
+  if(Math.abs(skewTan) > 0.0001){
+    // Corrección trapezoidal/inclinación: estira suavemente la parte superior o inferior
+    const sliceH = Math.max(1, Math.floor(h / 40));
+    for(let y = -h/2; y < h/2; y += sliceH){
+      const normY = y / (h / 2); // -1 arriba, +1 abajo
+      const factor = 1 + normY * skewTan * 0.45;
+      tCtx.drawImage(
+        im,
+        0, ((y + h/2) / h) * im.height, im.width, (sliceH / h) * im.height,
+        (-w * factor) / 2, y, w * factor, sliceH + 0.6
+      );
+    }
+  }else{
+    tCtx.drawImage(im, -w / 2, -h / 2, w, h);
+  }
+  tCtx.restore();
+
+  // Paso 2: Niveles automáticos, Intensidad (Vibrance) y fondo blanco limpio
+  const fCanvas = document.createElement('canvas');
+  fCanvas.width = w; fCanvas.height = h;
+  const fCtx = fCanvas.getContext('2d');
+  fCtx.drawImage(tCanvas, 0, 0);
+
+  try{
+    const imgObj = fCtx.getImageData(0, 0, w, h);
+    const px = imgObj.data;
+    if(cfg.autoLevels) applyPhotoshopLevels(px, 1);
+    if(cfg.vibrance) applyPhotoshopVibrance(px, cfg.vibrance);
+    fCtx.putImageData(imgObj, 0, 0);
+    if(cfg.sharpen) applyPhotoshopUnsharpMask(fCtx, w, h, cfg.sharpen);
+  }catch(pxErr){
+    console.warn('Ajuste de píxeles limitado:', pxErr);
+  }
+
+  // Compone sobre fondo blanco puro si está activado
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = w; outCanvas.height = h;
+  const oCtx = outCanvas.getContext('2d');
+  if(cfg.whiteBg !== false){
+    oCtx.fillStyle = '#ffffff';
+    oCtx.fillRect(0, 0, w, h);
+  }
+  oCtx.drawImage(fCanvas, 0, 0);
+
+  aiDraft.statusMsg = '';
+  const outUrl = outCanvas.toDataURL('image/jpeg', 0.86);
+  if(!outUrl || outUrl === 'data:,') throw new Error('No se pudo generar la foto editada');
+  return outUrl;
 }
 
 function syncAiSlot(){
@@ -745,37 +753,47 @@ function renderAiStudio(currentImg){
 
   const controls = `
     <div class="ai-opts">
-      <label class="ai-chk"><input type="checkbox" data-a="aiopt" data-k="autoLevels" ${o.autoLevels?'checked':''}>Niveles automáticos (Luces/Sombras)</label>
-      <label class="ai-chk"><input type="checkbox" data-a="aiopt" data-k="cleanBg" ${o.cleanBg?'checked':''}>Limpiar fondo a blanco</label>
+      <label class="ai-chk"><input type="checkbox" data-a="aiopt" data-k="aiCutout" ${o.aiCutout?'checked':''}>IA: Aislar solo el objeto (gratis en navegador)</label>
+      <label class="ai-chk"><input type="checkbox" data-a="aiopt" data-k="whiteBg" ${o.whiteBg?'checked':''}>Fondo blanco puro</label>
+      <label class="ai-chk"><input type="checkbox" data-a="aiopt" data-k="autoLevels" ${o.autoLevels?'checked':''}>Corregir luces / Niveles</label>
     </div>
     <div class="ai-sliders">
       <div class="ai-sl">
-        <label><span>Intensidad (Vibrance)</span><span>${o.vibrance>0?'+'+o.vibrance:o.vibrance}%</span></label>
+        <label><span>Ángulo (rotar)</span><span>${o.angleDeg>0?'+'+o.angleDeg:o.angleDeg}°</span></label>
+        <input type="range" min="-30" max="30" step="1" data-a="aislider" data-k="angleDeg" value="${o.angleDeg}">
+      </div>
+      <div class="ai-sl">
+        <label><span>Perspectiva / Ángulo cámara</span><span>${o.tiltX>0?'+'+o.tiltX:o.tiltX}°</span></label>
+        <input type="range" min="-25" max="25" step="1" data-a="aislider" data-k="tiltX" value="${o.tiltX}">
+      </div>
+      <div class="ai-sl">
+        <label><span>Luces / Intensidad</span><span>${o.vibrance>0?'+'+o.vibrance:o.vibrance}%</span></label>
         <input type="range" min="-30" max="60" step="2" data-a="aislider" data-k="vibrance" value="${o.vibrance}">
       </div>
       <div class="ai-sl">
-        <label><span>Máscara de enfoque</span><span>${o.sharpen}%</span></label>
+        <label><span>Nitidez</span><span>${o.sharpen}%</span></label>
         <input type="range" min="0" max="100" step="5" data-a="aislider" data-k="sharpen" value="${o.sharpen}">
       </div>
-    </div>`;
+    </div>
+    ${aiDraft.statusMsg?`<div class="ai-status">${esc(aiDraft.statusMsg)}</div>`:''}`;
 
   if(!baseSrc){
     return `<div class="ai-box" id="aiBox">
-      <div class="row"><b>🎛️ Ajustes tipo Photoshop</b><span class="mu">Sube o selecciona una imagen arriba</span></div>
+      <div class="row"><b>✨ Editor de fotos gratis (IA local + Ángulo + Luces)</b><span class="mu">Sube o selecciona una imagen arriba</span></div>
       ${controls}
     </div>`;
   }
 
   return `<div class="ai-box" id="aiBox">
-    <div class="row"><b>🎛️ Ajustes tipo Photoshop</b><span class="mu">${aiDraft.busy?'Aplicando ajustes…':(outSrc?'Editada y lista para guardar':'Listo para aplicar')}</span></div>
+    <div class="row"><b>✨ Editor de fotos gratis (IA local + Ángulo + Luces)</b><span class="mu">${aiDraft.busy?'Procesando…':(outSrc?'Lista para guardar':'Listo para aplicar')}</span></div>
     ${controls}
     <div class="row" style="justify-content:flex-start">
-      <button type="button" class="btn org sm" data-a="aigen" ${aiDraft.busy?'disabled':''}>${aiDraft.busy?'Procesando…':'🎛️ Aplicar ajustes'}</button>
-      ${outSrc?`<button type="button" class="btn sec sm" data-a="aiclear">Usar original</button>`:''}
+      <button type="button" class="btn org sm" data-a="aigen" ${aiDraft.busy?'disabled':''}>${aiDraft.busy?'Procesando…':'✨ Aplicar mejoras'}</button>
+      ${outSrc?`<button type="button" class="btn sec sm" data-a="aiclear">Restablecer</button>`:''}
     </div>
     <div class="ai-grid">
       <div class="ai-pane"><small>Original</small><img src="${esc(baseSrc)}" alt="Original"></div>
-      <div class="ai-pane"><small>Resultado (Photoshop)</small>${outSrc?`<img src="${esc(outSrc)}" alt="Editada">`:`<div class="mu" style="padding:52px 8px">Pulsa <b>Aplicar ajustes</b> o mueve un control</div>`}</div>
+      <div class="ai-pane"><small>Resultado final</small>${outSrc?`<img src="${esc(outSrc)}" alt="Resultado">`:`<div class="mu" style="padding:52px 8px">Pulsa <b>Aplicar mejoras</b> para ver el resultado</div>`}</div>
     </div>
   </div>`;
 }
