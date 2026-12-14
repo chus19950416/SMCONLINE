@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SMC Online Stores</title>
 <meta name="claude:search" content="SMC Online Stores: tienda en línea tipo mercado local donde varios negocios de un pueblo muestran su catálogo. Los clientes arman un carrito y envían el pedido por WhatsApp al negocio. Incluye panel de administrador con negocios, productos, pedidos y comisión. Parecido a un marketplace o directorio de comercios locales.">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
 <style>
 :root{--bg:#eaeded;--card:#fff;--tx:#0f1111;--mu:#565959;--bd:#d5d9d9;--ac:#007185;--price:#b12704;--yel:#ffd814;--org:#ffa41c;--nav:#131921;--nav2:#232f3e;--ok:#067d62;--soft:#f0f2f2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1214;--card:#1b2024;--tx:#e8eaeb;--mu:#9aa3a8;--bd:#333a40;--ac:#4cc3d9;--price:#ff8a65;--soft:#252b30;--nav:#0b0f13;--nav2:#161c22;--ok:#4ade80;color-scheme:dark}}
@@ -62,17 +62,31 @@ a.btn{display:inline-block;text-decoration:none}
 <div id="dr"></div>
 <script>
 const SUPABASE_URL = 'https://uhlsvoewbmgwbpvhsncs.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVobHN2b2V3Ym1nd2JwdmhzbmNzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzU5NzEsImV4cCI6MjExMjg1MTk3MX0.3rw7dqk8j-mgmP-XJktEUr8Pb0w4xzgZ7L0BUIgel58';
-const sb = (window.supabase && SUPABASE_URL.startsWith('http')) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+const SUPABASE_KEY = 'sb_publishable_tz9xnDg8BGgNKziHxQIWCw_Ep3O4UUc';
+
+function createSbClient() {
+  try {
+    if (window.supabase && typeof window.supabase.createClient === 'function') {
+      return window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    }
+  } catch (e) {
+    console.error('Error iniciando Supabase:', e);
+  }
+  return null;
+}
+
+let sb = createSbClient();
+let sbStatus = sb ? 'connecting' : 'offline';
+let sbLastError = '';
 
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
 const blank=()=>({set:{name:'SMC Online Stores',comm:8,cur:'$'},biz:[],prods:[]});
-let S=blank(),db=sb,admin=true,orders=[],cart={biz:null,items:{}},view='shop',atab='res',fb='all',q='',sort='rel',mp=0,role='visitor',bid=null,menu=false,lf=null,lerr='',ed=null,done=null;
+let S=blank(),orders=[],cart={biz:null,items:{}},view='shop',atab='res',fb='all',q='',sort='rel',mp=0,role='visitor',bid=null,menu=false,lerr='',ed=null,done=null;
 const $=s=>document.querySelector(s),m=n=>S.set.cur+Number(n||0).toFixed(2);
 const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2200)}
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
 
 const toDbOrder = o => ({
   id: o.id,
@@ -96,33 +110,81 @@ const fromDbOrder = r => ({
   ts: Number(r.ts || 0)
 });
 
+async function ensureSb() {
+  if (!sb) sb = createSbClient();
+  return sb;
+}
+
 async function save(){
   lsSet('msm',S);
+  const client = await ensureSb();
+  if(!client){
+    sbStatus='offline';
+    sbLastError='No cargó el SDK de Supabase.';
+    toast('Guardado local (sin conexión a Supabase)');
+    render();
+    return;
+  }
   try{
-    if(sb){
-      const payload=JSON.parse(JSON.stringify(S));
-      const {error}=await sb.from('store_state').upsert({id:'main',data:payload,updated_at:new Date().toISOString()},{onConflict:'id'});
-      if(error)throw error;
-    }
-  }catch(e){toast('No se pudo guardar en Supabase')}
+    const payload=JSON.parse(JSON.stringify(S));
+    const {error}=await client
+      .from('store_state')
+      .upsert({id:'main',data:payload,updated_at:new Date().toISOString()},{onConflict:'id'});
+    if(error)throw error;
+    sbStatus='online';
+    sbLastError='';
+  }catch(e){
+    sbStatus='error';
+    sbLastError=(e && e.message) ? e.message : String(e);
+    console.error('Error guardando en Supabase:', e);
+    toast('Error Supabase: '+sbLastError);
+  }
   render();
 }
 
-async function syncFromSupabase(){
-  if(!sb)return;
+async function syncFromSupabase(silent){
+  const client = await ensureSb();
+  if(!client){
+    sbStatus='offline';
+    sbLastError='No cargó el SDK de Supabase.';
+    if(!silent) render(true);
+    return;
+  }
   try{
-    const {data:stRow,error:stErr}=await sb.from('store_state').select('data').eq('id','main').maybeSingle();
-    if(!stErr&&stRow&&stRow.data){
+    const {data:stRow,error:stErr}=await client
+      .from('store_state')
+      .select('data')
+      .eq('id','main')
+      .maybeSingle();
+    if(stErr)throw stErr;
+
+    if(stRow&&stRow.data){
       S=Object.assign(blank(),stRow.data);
       lsSet('msm',S);
+    }else if(S.biz.length||S.prods.length||S.set.ah){
+      const payload=JSON.parse(JSON.stringify(S));
+      await client.from('store_state').upsert({id:'main',data:payload,updated_at:new Date().toISOString()},{onConflict:'id'});
     }
-    const {data:ordRows,error:ordErr}=await sb.from('orders').select('*').order('ts',{ascending:false});
-    if(!ordErr&&Array.isArray(ordRows)){
+
+    const {data:ordRows,error:ordErr}=await client
+      .from('orders')
+      .select('*')
+      .order('ts',{ascending:false});
+    if(ordErr)throw ordErr;
+
+    if(Array.isArray(ordRows)){
       orders=ordRows.map(fromDbOrder);
       lsSet('msm_o',orders);
     }
+    sbStatus='online';
+    sbLastError='';
     render(true);
-  }catch(e){}
+  }catch(e){
+    sbStatus='error';
+    sbLastError=(e && e.message) ? e.message : String(e);
+    console.error('Error sincronizando con Supabase:', e);
+    render(true);
+  }
 }
 
 const val=id=>($('#'+id)||{}).value||'';
@@ -182,7 +244,7 @@ async function importCSV(f){
 function pr(n){const[c,d]=Number(n||0).toFixed(2).split('.');return `<span class="pr"><small>${esc(S.set.cur)}</small>${c}<small>${d}</small></span>`}
 function shop(){
   const bs=S.biz;
-  if(!bs.length)return '<div class="card">Aún no hay negocios registrados.'+(role==='admin'?' Ve a <b>Admin → Ajustes</b> para cargar datos de ejemplo o a <b>Negocios</b> para crear el primero.':'')+'</div>';
+  if(!bs.length)return '<div class="card">Aún no hay negocios registrados.'+(role==='admin'?' Ve a <b>Admin → Configuración</b> para cargar datos de ejemplo o a <b>Negocios</b> para crear el primero.':'')+'</div>';
   const cb=bs.find(b=>b.id===fb);
   const ps=S.prods.filter(p=>(fb==='all'||p.biz===fb)&&p.name.toLowerCase().includes(q.toLowerCase())&&bs.some(b=>b.id===p.biz)&&(!mp||p.price<=mp));
   if(sort==='lo')ps.sort((a,b)=>a.price-b.price);if(sort==='hi')ps.sort((a,b)=>b.price-a.price);
@@ -212,16 +274,30 @@ async function order(){
   const o={id:uid(),biz:b.id,bizName:b.name,items,total,comm:+(total*S.set.comm/100).toFixed(2),status:'nuevo',ts:Date.now()};
   orders.unshift(o);
   lsSet('msm_o',orders);
-  try{if(sb)await sb.from('orders').insert(toDbOrder(o))}catch(e){}
+  const client = await ensureSb();
+  if(client){
+    try{
+      const {error}=await client.from('orders').insert(toDbOrder(o));
+      if(error)throw error;
+      sbStatus='online';
+      sbLastError='';
+    }catch(e){
+      sbStatus='error';
+      sbLastError=(e && e.message) ? e.message : String(e);
+      console.error('Error guardando pedido en Supabase:', e);
+      toast('Error Supabase pedido: '+sbLastError);
+    }
+  }
   const msg=`Hola ${b.name}, quiero hacer un pedido:\n`+items.map(i=>`• ${i.n} x ${i.name} (${m(i.price*i.n)})`).join('\n')+`\nTotal: ${m(total)}\nNombre: ${name}\nTel: ${phone}\n${note?'Entrega: '+note:''}\n(Pedido #${o.id} vía SMC Online Stores)`;
   done={bizName:b.name,link:'https://wa.me/'+b.phone.replace(/\D/g,'')+'?text='+encodeURIComponent(msg)};
   cart={biz:null,items:{}};render();
 }
-const live=()=>orders.filter(o=>o.status!=='cancelado');
 function adminV(){
   const sc=role==='biz'?bid:null;const T=sc?[['res','Resumen'],['prod','Productos'],['ped','Pedidos']]:[['res','🏠 Inicio'],['biz','🏪 Negocios'],['usr','👥 Usuarios'],['prod','📦 Productos'],['ped','🧾 Pedidos'],['aj','⚙️ Configuración']];const OR=orders.filter(o=>!sc||o.biz===sc),SB=S.biz.filter(b=>!sc||b.id===sc),SP=S.prods.filter(p=>!sc||p.biz===sc);
   let h=(sc?'<h3 style="margin:0 0 8px">🏪 Panel de '+esc((S.biz.find(b=>b.id===sc)||{}).name)+'</h3>':'<h3 style="margin:0 0 8px">⚙️ Módulo de administrador</h3>')+'<div class="chips">'+T.map(([k,l])=>`<button class="tab ${atab===k?'on':''}" data-a="atab" data-v="${k}">${l}</button>`).join('')+'</div>';
-  if(!sb)h+='<div class="note">Modo local: los datos se guardan solo en este navegador.</div>';
+  if(sbStatus==='online')h+='<div class="note" style="border-left-color:var(--ok)">🟢 Conectado a Supabase <button class="btn sec sm" style="margin-left:8px" data-a="sync">Sincronizar ahora</button></div>';
+  else if(sbStatus==='connecting')h+='<div class="note">⏳ Conectando con Supabase…</div>';
+  else h+=`<div class="note" style="border-left-color:#dc2626">⚠️ Sin sincronizar con Supabase${sbLastError?' ('+esc(sbLastError)+')':''} <button class="btn sec sm" style="margin-left:8px" data-a="sync">Reintentar</button></div>`;
   if(atab==='res'){
     if(!sc)h+='<div class="grid" style="margin-bottom:12px">'+[['biz','🏪','Negocios',S.biz.length],['usr','👥','Usuarios',S.biz.filter(b=>b.user&&b.ch).length],['prod','📦','Productos',S.prods.length],['ped','🧾','Pedidos',orders.length],['aj','⚙️','Configuración','']].map(([k,i,t,n])=>`<button class="card qk" data-a="atab" data-v="${k}"><span style="font-size:26px">${i}</span><br><b>${t}</b><div class="mu">${n}</div></button>`).join('')+'</div>';
     const L=OR.filter(o=>o.status!=='cancelado'),v=L.reduce((a,o)=>a+o.total,0),c=L.reduce((a,o)=>a+o.comm,0);
@@ -261,12 +337,13 @@ function render(soft){
   a.innerHTML=view==='shop'?shop():view==='cart'?cartV():adminV();
 }
 document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;view='shop';done=null;$('#app').innerHTML=shop();nav()}});
-document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.a==='imp'){const f=t.files[0];t.value='';if(f)await importCSV(f);return}if(t.dataset.a==='usel'){ed={t:'usr',id:t.value};return render()}if(t.dataset.a==='sort'){sort=t.value;return render()}if(t.dataset.a==='mp'){mp=parseFloat(t.value)||0;return render()}if(t.dataset.a==='st'){const o=orders.find(x=>x.id===t.dataset.v);if(!o)return;o.status=t.value;lsSet('msm_o',orders);try{if(sb){const {error}=await sb.from('orders').update({status:t.value}).eq('id',o.id);if(error)throw error}}catch(x){toast('No se pudo actualizar en Supabase')}render()}});
+document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.a==='imp'){const f=t.files[0];t.value='';if(f)await importCSV(f);return}if(t.dataset.a==='usel'){ed={t:'usr',id:t.value};return render()}if(t.dataset.a==='sort'){sort=t.value;return render()}if(t.dataset.a==='mp'){mp=parseFloat(t.value)||0;return render()}if(t.dataset.a==='st'){const o=orders.find(x=>x.id===t.dataset.v);if(!o)return;o.status=t.value;lsSet('msm_o',orders);const client=await ensureSb();try{if(client){const {error}=await client.from('orders').update({status:t.value}).eq('id',o.id);if(error)throw error;sbStatus='online';sbLastError=''}}catch(x){sbStatus='error';sbLastError=(x&&x.message)?x.message:String(x);toast('Error Supabase: '+sbLastError)}render()}});
 document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-a]');if(!t||t.tagName==='SELECT'||t.tagName==='INPUT')return;
   const a=t.dataset.a,v=t.dataset.v;
   if(a==='view'){view=v;done=null}
-  else if(a==='menu')menu=!menu;else if(a==='login')return login();else if(a==='logout'){role='visitor';bid=null;view='shop';menu=false;lf=null}else if(a==='panel'){view=role==='admin'?'admin':'panel';menu=false}
+  else if(a==='sync'){toast('Sincronizando…');await syncFromSupabase();return}
+  else if(a==='menu')menu=!menu;else if(a==='login')return login();else if(a==='logout'){role='visitor';bid=null;view='shop';menu=false}else if(a==='panel'){view=role==='admin'?'admin':'panel';menu=false}
   else if(a==='fb'){fb=v;view='shop';done=null}
   else if(a==='add'){const p=S.prods.find(x=>x.id===v);if(!p)return;
     if(cart.biz&&cart.biz!==p.biz&&Object.keys(cart.items).length){toast('Tu carrito es de otro negocio. Vacíalo primero.');return}
@@ -356,13 +433,15 @@ function drawer(){
   return h+'</div>';
 }
 (async()=>{
-  S=lsGet('msm',blank());orders=lsGet('msm_o',[]);admin=true;render();
-  if(!sb)return;
+  S=lsGet('msm',blank());orders=lsGet('msm_o',[]);render();
+  const client = await ensureSb();
+  if(!client){render();return;}
   await syncFromSupabase();
-  sb.channel('smc-realtime')
-    .on('postgres_changes',{event:'*',schema:'public',table:'store_state'},()=>syncFromSupabase())
-    .on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>syncFromSupabase())
+  client.channel('smc-realtime')
+    .on('postgres_changes',{event:'*',schema:'public',table:'store_state'},()=>syncFromSupabase(true))
+    .on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>syncFromSupabase(true))
     .subscribe();
+  setInterval(()=>syncFromSupabase(true),15000);
 })();
 </script>
 </body>
