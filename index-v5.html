@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SMC Online Stores</title>
+<meta name="claude:search" content="SMC Online Stores: tienda en línea tipo mercado local donde varios negocios de un pueblo muestran su catálogo. Los clientes arman un carrito y envían el pedido por WhatsApp al negocio. Incluye panel de administrador con negocios, productos, pedidos y comisión. Parecido a un marketplace o directorio de comercios locales.">
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#eaeded;--card:#fff;--tx:#0f1111;--mu:#565959;--bd:#d5d9d9;--ac:#007185;--price:#b12704;--yel:#ffd814;--org:#ffa41c;--nav:#131921;--nav2:#232f3e;--ok:#067d62;--soft:#f0f2f2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1214;--card:#1b2024;--tx:#e8eaeb;--mu:#9aa3a8;--bd:#333a40;--ac:#4cc3d9;--price:#ff8a65;--soft:#252b30;--nav:#0b0f13;--nav2:#161c22;--ok:#4ade80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1214;--card:#1b2024;--tx:#e8eaeb;--mu:#9aa3a8;--bd:#333a40;--ac:#4cc3d9;--price:#ff8a65;--soft:#252b30;--nav:#0b0f13;--nav2:#161c22;--ok:#4ade80;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.top{background:var(--nav);color:#fff;display:flex;gap:10px;align-items:center;padding:10px 14px;flex-wrap:wrap}
+.logo{background:none;border:0;color:#fff;cursor:pointer;padding:2px;display:flex;gap:9px;align-items:center}.lt{display:flex;flex-direction:column;line-height:1;text-align:left}.lt b{font-size:24px;letter-spacing:1.5px}.lt small{font-size:11px;color:var(--org);letter-spacing:.6px;margin-top:2px}
+.sb{flex:1;min-width:200px;display:flex}.sb input{flex:1;margin:0;border:0;border-radius:6px 0 0 6px;color:#0f1111;background:#fff;padding:10px 12px}
+.sb span{background:var(--org);color:#0f1111;border-radius:0 6px 6px 0;padding:9px 14px}
+.hb{background:none;border:1px solid transparent;color:#fff;cursor:pointer;padding:6px 8px;border-radius:4px;font-weight:600}.hb:hover{border-color:#fff}
+.sub{background:var(--nav2);display:flex;gap:2px;overflow-x:auto;padding:0 10px}
+.lnk{background:none;border:0;color:#fff;padding:9px 10px;cursor:pointer;white-space:nowrap;font-size:14px}.lnk.on{box-shadow:inset 0 -3px var(--org)}
+main{max-width:1200px;margin:auto;padding:14px 14px 40px}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{background:var(--yel);color:#0f1111;border:0;border-radius:20px;padding:8px 14px;font-weight:600;cursor:pointer}
+.btn.org{background:var(--org)}.btn.sec{background:var(--soft);color:var(--tx);border:1px solid var(--bd)}.btn.red{background:transparent;color:#dc2626;border:1px solid var(--bd)}.btn.sm{padding:4px 10px;font-size:13px}
+.tab{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:6px 14px;cursor:pointer;white-space:nowrap}
+.tab.on{background:var(--nav2);color:#fff;border-color:var(--nav2)}
+input,select,textarea{width:100%;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;margin:3px 0 8px}
+label{font-size:13px;color:var(--mu)}
+.lay{display:grid;grid-template-columns:210px 1fr;gap:16px}
+aside{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:12px;align-self:start}
+.sl{display:block;background:none;border:0;padding:4px 0;cursor:pointer;text-align:left;width:100%}.sl.on{font-weight:700;color:var(--price)}.sl:hover{color:var(--ac)}
+.hero{background:linear-gradient(120deg,var(--nav2),#c2410c);color:#fff;border-radius:10px;padding:22px 20px;margin-bottom:14px}.hero h2{margin:0 0 4px;font-size:22px}.hero p{margin:0;opacity:.9}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:12px}
+.pc{display:flex;flex-direction:column;gap:4px}.pc .btn{margin-top:auto}
+.pe{font-size:56px;text-align:center;background:var(--soft);border-radius:6px;padding:14px 8px;margin-bottom:4px}
+.pn{font-weight:500;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pr{font-size:22px;font-weight:500;color:var(--tx)}.pr small{font-size:12px;vertical-align:top;position:relative;top:3px}
+.price{font-weight:700;color:var(--price)}.mu{color:var(--mu);font-size:13px}.okt{color:var(--ok);font-size:13px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin:6px 0 10px}
+.note{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--org);border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:10px}
+.stat{flex:1;min-width:130px}.stat b{display:block;font-size:22px}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;border-bottom:1px solid var(--bd);text-align:left;font-size:14px}
+.badge{font-size:12px;border-radius:8px;padding:2px 8px;background:var(--soft)}
+.cart2{display:grid;grid-template-columns:1fr 320px;gap:16px;align-items:start}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:9px 16px;border-radius:10px;z-index:9}
+a.btn{display:inline-block;text-decoration:none}
+.bk{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20}.dw{position:fixed;top:0;left:0;bottom:0;width:300px;max-width:86vw;background:var(--card);z-index:21;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 14px;overflow:auto;box-shadow:4px 0 20px rgba(0,0,0,.35)}.dopt{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:var(--soft);border:1px solid var(--bd);border-radius:10px;padding:10px;margin:6px 0;cursor:pointer}.dopt.on{border-color:var(--org)}.df{padding:4px 2px 8px}.err{color:#dc2626;font-size:13px;margin-bottom:6px}
+.qk{cursor:pointer;text-align:left;color:inherit;font:inherit}
+.pe img{width:100%;height:130px;object-fit:cover;border-radius:6px;display:block}.pe.has{padding:0;overflow:hidden}.pe.sm{font-size:32px;padding:8px;margin:0;width:64px;flex:none}.pe.sm.has{padding:0;height:64px}.pe.sm img{width:64px;height:64px}
+@media(max-width:760px){.sb{order:9;flex-basis:100%}.logo{margin-right:auto}.lay,.cart2{grid-template-columns:1fr}aside{display:none}.grid{grid-template-columns:repeat(2,1fr)}}
+
+.ai-box{background:var(--soft);border:1px solid var(--bd);border-radius:10px;padding:12px;margin:8px 0 12px}
+.ai-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.ai-pane{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px;text-align:center}
+.ai-pane small{display:block;color:var(--mu);margin-bottom:6px;font-weight:600}
+.ai-pane img{width:100%;height:160px;object-fit:contain;border-radius:6px;background-image:linear-gradient(45deg,#eee 25%,transparent 25%),linear-gradient(-45deg,#eee 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#eee 75%),linear-gradient(-45deg,transparent 75%,#eee 75%);background-size:16px 16px;background-position:0 0,0 8px,8px -8px,-8px 0;background-color:#fff}
+.ai-opts{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.ai-chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin:0}
+.ai-chk input{width:auto;margin:0}
+.ai-sl{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mu)}
+.ai-sl input[type="range"]{width:110px;margin:0;padding:0;border:0;background:transparent}
+@media(max-width:600px){.ai-grid{grid-template-columns:1fr}}
+.pc-open{cursor:pointer}
+.pc-open:hover .pn{color:var(--ac);text-decoration:underline}
+.pd-back{display:inline-flex;align-items:center;gap:6px;margin-bottom:12px}
+.pd-wrap{display:grid;grid-template-columns:minmax(280px,460px) 1fr;gap:22px;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:18px}
+.pd-stage{position:relative;background:#fff;border:1px solid var(--bd);border-radius:8px;height:380px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;user-select:none}
+.pd-stage.zoomed{cursor:zoom-out}
+.pd-stage img{width:100%;height:100%;object-fit:contain;transition:transform .12s ease-out;transform-origin:50% 50%}
+.pd-stage.zoomed img{transform:scale(2.35)}
+.pd-stage .pd-emoji{font-size:120px}
+.pd-hint{position:absolute;bottom:8px;right:8px;background:rgba(15,17,17,.72);color:#fff;font-size:12px;padding:4px 9px;border-radius:999px;pointer-events:none}
+.pd-fs-btn{position:absolute;top:8px;right:8px;background:rgba(15,17,17,.72);color:#fff;border:0;font-size:12px;padding:5px 10px;border-radius:999px;cursor:pointer;z-index:2}
+.pd-info h2{margin:0 0 6px;font-size:22px;line-height:1.25}
+.pd-info .pr{font-size:28px;display:block;margin:10px 0}
+.pd-desc{margin:12px 0;line-height:1.55;white-space:pre-line}
+.pd-qty{display:flex;gap:10px;align-items:center;margin:14px 0}
+.pd-qty select{width:auto;margin:0}
+.lb-bk{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+.lb-top{position:fixed;top:14px;right:16px;display:flex;gap:8px;z-index:42}
+.lb-box{max-width:94vw;max-height:86vh;overflow:auto;display:flex;align-items:center;justify-content:center;cursor:zoom-in}
+.lb-box.big{cursor:zoom-out;align-items:flex-start;justify-content:flex-start}
+.lb-box img{max-width:92vw;max-height:84vh;object-fit:contain;background:#fff;border-radius:8px;transition:transform .15s ease}
+.lb-box.big img{max-width:none;max-height:none;width:165vw}
+@media(max-width:760px){.pd-wrap{grid-template-columns:1fr}.pd-stage{height:300px}}
+
+</style>
+</head>
+<body>
+<div class="top"><button class="hb" data-a="menu" aria-label="Menú" style="font-size:24px;line-height:1">☰</button><button class="logo" data-a="fb" data-v="all" id="ttl" aria-label="SMC online stores"><svg width="42" height="42" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#e8590c"/></linearGradient></defs><rect width="40" height="40" rx="10" fill="url(#lg)"/><path d="M11 15h18l-1.5 15a2 2 0 0 1-2 1.8h-11a2 2 0 0 1-2-1.8z" fill="#fff"/><path d="M15.5 15v-2a4.5 4.5 0 0 1 9 0v2" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M15.5 22.5q4.5 4 9 0" fill="none" stroke="#e8590c" stroke-width="2.2" stroke-linecap="round"/></svg><span class="lt"><b>SMC</b><small>online stores</small></span></button>
+<div class="sb"><input id="q" placeholder="Buscar productos de San Marcos…" autocomplete="off"><span>🔍</span></div>
+<button class="hb" id="who" data-a="panel" style="display:none"></button>
+<button class="hb" data-a="view" data-v="cart">🛒 Carrito (<span id="cc">0</span>)</button></div>
+<nav class="sub" id="nav"></nav>
+<main id="app"></main>
+<div id="dr"></div>
+<script>
+const SUPABASE_URL = 'https://uhlsvoewbmgwbpvhsncs.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_tz9xnDg8BGgNKziHxQIWCw_Ep3O4UUc';
+
+function createSbClient() {
+  try {
+    if (window.supabase && typeof window.supabase.createClient === 'function') {
+      return window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    }
+  } catch (e) {
+    console.error('Error iniciando Supabase:', e);
+  }
+  return null;
+}
+
+let sb = createSbClient();
+let sbStatus = sb ? 'connecting' : 'offline';
+let sbLastError = '';
+
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const SEED_BIZ=[{"id":"b001","name":"Pulpería San Marcos","emoji":"🛒","desc":"Abarrotes, granos básicos y productos para el hogar.","phone":"50499990001","user":"pulperia"},{"id":"b002","name":"Panadería La Espiga","emoji":"🥖","desc":"Pan dulce, pasteles y repostería recién horneada.","phone":"50499990002","user":"espiga"},{"id":"b003","name":"Ferretería El Constructor","emoji":"🛠️","desc":"Herramientas, pintura, fontanería y materiales.","phone":"50499990003","user":"constructor"},{"id":"b004","name":"TecnoCell San Marcos","emoji":"📱","desc":"Accesorios para celulares, audio y computación.","phone":"50499990004","user":"tecnocell"},{"id":"b005","name":"Farmacia Salud Total","emoji":"💊","desc":"Medicamentos básicos, vitaminas y cuidado personal.","phone":"50499990005","user":"farmacia"}];
+const SEED_PRODS=[{"id":"p0001","biz":"b001","name":"Arroz blanco 1 lb","price":16.0,"cat":"Alimentos y bebidas","desc":"Grano entero de primera calidad"},{"id":"p0002","biz":"b001","name":"Frijoles rojos 1 lb","price":22.0,"cat":"Alimentos y bebidas","desc":"Frijol rojo de seda nacional"},{"id":"p0003","biz":"b001","name":"Azúcar blanca 1 lb","price":15.0,"cat":"Alimentos y bebidas","desc":"Azúcar refinada en bolsa"},{"id":"p0004","biz":"b001","name":"Manteca vegetal 1 lb","price":28.0,"cat":"Alimentos y bebidas","desc":"Ideal para cocinar y freír"},{"id":"p0005","biz":"b001","name":"Café molido 400 g","price":68.0,"cat":"Alimentos y bebidas","desc":"Café tostado de altura"},{"id":"p0006","biz":"b001","name":"Leche entera 1 L","price":32.0,"cat":"Alimentos y bebidas","desc":"Leche pasteurizada UHT"},{"id":"p0007","biz":"b001","name":"Queso semiseco 1 lb","price":75.0,"cat":"Alimentos y bebidas","desc":"Queso fresco artesanal"},{"id":"p0008","biz":"b001","name":"Huevos cartón 30 unid","price":135.0,"cat":"Alimentos y bebidas","desc":"Huevos frescos de granja"},{"id":"p0009","biz":"b001","name":"Espagueti 400 g","price":18.0,"cat":"Alimentos y bebidas","desc":"Pasta de trigo enriquecida"},{"id":"p0010","biz":"b001","name":"Aceite vegetal 900 ml","price":54.0,"cat":"Alimentos y bebidas","desc":"Aceite comestible multiuso"},{"id":"p0011","biz":"b001","name":"Salsa de tomate 200 g","price":14.0,"cat":"Alimentos y bebidas","desc":"Salsa condimentada lista"},{"id":"p0012","biz":"b001","name":"Refresco cola 2 L","price":45.0,"cat":"Alimentos y bebidas","desc":"Bebida gaseosa familiar"},{"id":"p0013","biz":"b001","name":"Agua purificada 1 galón","price":25.0,"cat":"Alimentos y bebidas","desc":"Agua embotellada segura"},{"id":"p0014","biz":"b001","name":"Galletas dulces paquete","price":20.0,"cat":"Alimentos y bebidas","desc":"Galletas rellenas sabor vainilla"},{"id":"p0015","biz":"b001","name":"Atún en aceite 140 g","price":34.0,"cat":"Alimentos y bebidas","desc":"Lomo de atún en lata"},{"id":"p0016","biz":"b001","name":"Sardinas en salsa 155 g","price":24.0,"cat":"Alimentos y bebidas","desc":"Sardinas en salsa de tomate"},{"id":"p0017","biz":"b001","name":"Avena en hojuelas 400 g","price":29.0,"cat":"Alimentos y bebidas","desc":"Avena integral nutritiva","off":true},{"id":"p0018","biz":"b001","name":"Harina de maíz 2 lb","price":30.0,"cat":"Alimentos y bebidas","desc":"Harina nixtamalizada para tortillas"},{"id":"p0019","biz":"b001","name":"Sal yodada 1 lb","price":8.0,"cat":"Alimentos y bebidas","desc":"Sal fina de mesa"},{"id":"p0020","biz":"b001","name":"Jugo de naranja 1 L","price":36.0,"cat":"Alimentos y bebidas","desc":"Néctar de naranja natural"},{"id":"p0021","biz":"b001","name":"Detergente en polvo 1 kg","price":52.0,"cat":"Hogar y limpieza","desc":"Limpieza profunda para ropa"},{"id":"p0022","biz":"b001","name":"Cloro líquido 1 galón","price":48.0,"cat":"Hogar y limpieza","desc":"Desinfectante y blanqueador"},{"id":"p0023","biz":"b001","name":"Jabón de barra pack 3","price":42.0,"cat":"Hogar y limpieza","desc":"Jabón multiuso para lavar"},{"id":"p0024","biz":"b001","name":"Papel higiénico 4 rollos","price":46.0,"cat":"Hogar y limpieza","desc":"Doble hoja suave"},{"id":"p0025","biz":"b001","name":"Lavaplatos líquido 500 ml","price":35.0,"cat":"Hogar y limpieza","desc":"Arranca grasa con aroma limón"},{"id":"p0026","biz":"b001","name":"Escoba plástica resistente","price":85.0,"cat":"Hogar y limpieza","desc":"Cerdas duraderas con mango"},{"id":"p0027","biz":"b001","name":"Trapeador de algodón","price":95.0,"cat":"Hogar y limpieza","desc":"Mecha absorbente con palo"},{"id":"p0028","biz":"b001","name":"Bolsas de basura 10 unid","price":30.0,"cat":"Hogar y limpieza","desc":"Bolsas negras resistentes 30 gal"},{"id":"p0029","biz":"b001","name":"Desinfectante pisos 1 L","price":38.0,"cat":"Hogar y limpieza","desc":"Aroma lavanda duradero"},{"id":"p0030","biz":"b001","name":"Esponja doble uso 3 unid","price":24.0,"cat":"Hogar y limpieza","desc":"Fibra verde y espuma suave"},{"id":"p0031","biz":"b001","name":"Arroz blanco 1 lb (Económico)","price":16.0,"cat":"Alimentos y bebidas","desc":"Grano entero de primera calidad"},{"id":"p0032","biz":"b001","name":"Frijoles rojos 1 lb (Económico)","price":22.0,"cat":"Alimentos y bebidas","desc":"Frijol rojo de seda nacional"},{"id":"p0033","biz":"b001","name":"Azúcar blanca 1 lb (Económico)","price":15.0,"cat":"Alimentos y bebidas","desc":"Azúcar refinada en bolsa"},{"id":"p0034","biz":"b001","name":"Manteca vegetal 1 lb (Económico)","price":28.0,"cat":"Alimentos y bebidas","desc":"Ideal para cocinar y freír","off":true},{"id":"p0035","biz":"b001","name":"Café molido 400 g (Económico)","price":68.0,"cat":"Alimentos y bebidas","desc":"Café tostado de altura"},{"id":"p0036","biz":"b001","name":"Leche entera 1 L (Económico)","price":32.0,"cat":"Alimentos y bebidas","desc":"Leche pasteurizada UHT"},{"id":"p0037","biz":"b001","name":"Queso semiseco 1 lb (Económico)","price":75.0,"cat":"Alimentos y bebidas","desc":"Queso fresco artesanal"},{"id":"p0038","biz":"b001","name":"Huevos cartón 30 unid (Económico)","price":135.0,"cat":"Alimentos y bebidas","desc":"Huevos frescos de granja"},{"id":"p0039","biz":"b001","name":"Espagueti 400 g (Económico)","price":18.0,"cat":"Alimentos y bebidas","desc":"Pasta de trigo enriquecida"},{"id":"p0040","biz":"b001","name":"Aceite vegetal 900 ml (Económico)","price":54.0,"cat":"Alimentos y bebidas","desc":"Aceite comestible multiuso"},{"id":"p0041","biz":"b001","name":"Salsa de tomate 200 g (Económico)","price":14.0,"cat":"Alimentos y bebidas","desc":"Salsa condimentada lista"},{"id":"p0042","biz":"b001","name":"Refresco cola 2 L (Económico)","price":45.0,"cat":"Alimentos y bebidas","desc":"Bebida gaseosa familiar"},{"id":"p0043","biz":"b001","name":"Agua purificada 1 galón (Económico)","price":25.0,"cat":"Alimentos y bebidas","desc":"Agua embotellada segura"},{"id":"p0044","biz":"b001","name":"Galletas dulces paquete (Económico)","price":20.0,"cat":"Alimentos y bebidas","desc":"Galletas rellenas sabor vainilla"},{"id":"p0045","biz":"b001","name":"Atún en aceite 140 g (Económico)","price":34.0,"cat":"Alimentos y bebidas","desc":"Lomo de atún en lata"},{"id":"p0046","biz":"b001","name":"Sardinas en salsa 155 g (Económico)","price":24.0,"cat":"Alimentos y bebidas","desc":"Sardinas en salsa de tomate"},{"id":"p0047","biz":"b001","name":"Avena en hojuelas 400 g (Económico)","price":29.0,"cat":"Alimentos y bebidas","desc":"Avena integral nutritiva"},{"id":"p0048","biz":"b001","name":"Harina de maíz 2 lb (Económico)","price":30.0,"cat":"Alimentos y bebidas","desc":"Harina nixtamalizada para tortillas"},{"id":"p0049","biz":"b001","name":"Sal yodada 1 lb (Económico)","price":8.0,"cat":"Alimentos y bebidas","desc":"Sal fina de mesa"},{"id":"p0050","biz":"b001","name":"Jugo de naranja 1 L (Económico)","price":36.0,"cat":"Alimentos y bebidas","desc":"Néctar de naranja natural"},{"id":"p0051","biz":"b001","name":"Detergente en polvo 1 kg (Económico)","price":52.0,"cat":"Hogar y limpieza","desc":"Limpieza profunda para ropa","off":true},{"id":"p0052","biz":"b001","name":"Cloro líquido 1 galón (Económico)","price":48.0,"cat":"Hogar y limpieza","desc":"Desinfectante y blanqueador"},{"id":"p0053","biz":"b001","name":"Jabón de barra pack 3 (Económico)","price":42.0,"cat":"Hogar y limpieza","desc":"Jabón multiuso para lavar"},{"id":"p0054","biz":"b001","name":"Papel higiénico 4 rollos (Económico)","price":46.0,"cat":"Hogar y limpieza","desc":"Doble hoja suave"},{"id":"p0055","biz":"b001","name":"Lavaplatos líquido 500 ml (Económico)","price":35.0,"cat":"Hogar y limpieza","desc":"Arranca grasa con aroma limón"},{"id":"p0056","biz":"b001","name":"Escoba plástica resistente (Económico)","price":85.0,"cat":"Hogar y limpieza","desc":"Cerdas duraderas con mango"},{"id":"p0057","biz":"b001","name":"Trapeador de algodón (Económico)","price":95.0,"cat":"Hogar y limpieza","desc":"Mecha absorbente con palo"},{"id":"p0058","biz":"b001","name":"Bolsas de basura 10 unid (Económico)","price":30.0,"cat":"Hogar y limpieza","desc":"Bolsas negras resistentes 30 gal"},{"id":"p0059","biz":"b001","name":"Desinfectante pisos 1 L (Económico)","price":38.0,"cat":"Hogar y limpieza","desc":"Aroma lavanda duradero"},{"id":"p0060","biz":"b001","name":"Esponja doble uso 3 unid (Económico)","price":24.0,"cat":"Hogar y limpieza","desc":"Fibra verde y espuma suave"},{"id":"p0061","biz":"b001","name":"Arroz blanco 1 lb (Familiar)","price":17.92,"cat":"Alimentos y bebidas","desc":"Grano entero de primera calidad"},{"id":"p0062","biz":"b001","name":"Frijoles rojos 1 lb (Familiar)","price":24.64,"cat":"Alimentos y bebidas","desc":"Frijol rojo de seda nacional"},{"id":"p0063","biz":"b001","name":"Azúcar blanca 1 lb (Familiar)","price":16.8,"cat":"Alimentos y bebidas","desc":"Azúcar refinada en bolsa"},{"id":"p0064","biz":"b001","name":"Manteca vegetal 1 lb (Familiar)","price":31.36,"cat":"Alimentos y bebidas","desc":"Ideal para cocinar y freír"},{"id":"p0065","biz":"b001","name":"Café molido 400 g (Familiar)","price":76.16,"cat":"Alimentos y bebidas","desc":"Café tostado de altura"},{"id":"p0066","biz":"b001","name":"Leche entera 1 L (Familiar)","price":35.84,"cat":"Alimentos y bebidas","desc":"Leche pasteurizada UHT"},{"id":"p0067","biz":"b001","name":"Queso semiseco 1 lb (Familiar)","price":84.0,"cat":"Alimentos y bebidas","desc":"Queso fresco artesanal"},{"id":"p0068","biz":"b001","name":"Huevos cartón 30 unid (Familiar)","price":151.2,"cat":"Alimentos y bebidas","desc":"Huevos frescos de granja","off":true},{"id":"p0069","biz":"b001","name":"Espagueti 400 g (Familiar)","price":20.16,"cat":"Alimentos y bebidas","desc":"Pasta de trigo enriquecida"},{"id":"p0070","biz":"b001","name":"Aceite vegetal 900 ml (Familiar)","price":60.48,"cat":"Alimentos y bebidas","desc":"Aceite comestible multiuso"},{"id":"p0071","biz":"b001","name":"Salsa de tomate 200 g (Familiar)","price":15.68,"cat":"Alimentos y bebidas","desc":"Salsa condimentada lista"},{"id":"p0072","biz":"b001","name":"Refresco cola 2 L (Familiar)","price":50.4,"cat":"Alimentos y bebidas","desc":"Bebida gaseosa familiar"},{"id":"p0073","biz":"b001","name":"Agua purificada 1 galón (Familiar)","price":28.0,"cat":"Alimentos y bebidas","desc":"Agua embotellada segura"},{"id":"p0074","biz":"b001","name":"Galletas dulces paquete (Familiar)","price":22.4,"cat":"Alimentos y bebidas","desc":"Galletas rellenas sabor vainilla"},{"id":"p0075","biz":"b001","name":"Atún en aceite 140 g (Familiar)","price":38.08,"cat":"Alimentos y bebidas","desc":"Lomo de atún en lata"},{"id":"p0076","biz":"b001","name":"Sardinas en salsa 155 g (Familiar)","price":26.88,"cat":"Alimentos y bebidas","desc":"Sardinas en salsa de tomate"},{"id":"p0077","biz":"b001","name":"Avena en hojuelas 400 g (Familiar)","price":32.48,"cat":"Alimentos y bebidas","desc":"Avena integral nutritiva"},{"id":"p0078","biz":"b001","name":"Harina de maíz 2 lb (Familiar)","price":33.6,"cat":"Alimentos y bebidas","desc":"Harina nixtamalizada para tortillas"},{"id":"p0079","biz":"b001","name":"Sal yodada 1 lb (Familiar)","price":8.96,"cat":"Alimentos y bebidas","desc":"Sal fina de mesa"},{"id":"p0080","biz":"b001","name":"Jugo de naranja 1 L (Familiar)","price":40.32,"cat":"Alimentos y bebidas","desc":"Néctar de naranja natural"},{"id":"p0081","biz":"b002","name":"Pan dulce surtido 6 unid","price":35.0,"cat":"Alimentos y bebidas","desc":"Semitas, quesadillas y cachitos"},{"id":"p0082","biz":"b002","name":"Pastel tres leches mediano","price":450.0,"cat":"Alimentos y bebidas","desc":"Rinde 8 a 10 porciones"},{"id":"p0083","biz":"b002","name":"Pan molde blanco grande","price":48.0,"cat":"Alimentos y bebidas","desc":"Rebanado suave para sándwich"},{"id":"p0084","biz":"b002","name":"Pan molde integral","price":54.0,"cat":"Alimentos y bebidas","desc":"Con fibra y semillas"},{"id":"p0085","biz":"b002","name":"Semita de yema","price":12.0,"cat":"Alimentos y bebidas","desc":"Receta tradicional recién horneada"},{"id":"p0086","biz":"b002","name":"Quesadilla artesanal","price":15.0,"cat":"Alimentos y bebidas","desc":"Elaborada con queso fresco"},{"id":"p0087","biz":"b002","name":"Rosquillas de maíz bolsa","price":40.0,"cat":"Alimentos y bebidas","desc":"Crujientes y horneadas"},{"id":"p0088","biz":"b002","name":"Pastel de chocolate","price":480.0,"cat":"Alimentos y bebidas","desc":"Cobertura cremosa de cacao"},{"id":"p0089","biz":"b002","name":"Budín de pan porción","price":30.0,"cat":"Alimentos y bebidas","desc":"Con pasas y toque de canela"},{"id":"p0090","biz":"b002","name":"Bollitos de mantequilla 8 unid","price":32.0,"cat":"Alimentos y bebidas","desc":"Suaves para acompañar comidas"},{"id":"p0091","biz":"b002","name":"Empanada de piña","price":16.0,"cat":"Alimentos y bebidas","desc":"Relleno natural de piña"},{"id":"p0092","biz":"b002","name":"Empanada de leche","price":16.0,"cat":"Alimentos y bebidas","desc":"Rellena de manjar casero"},{"id":"p0093","biz":"b002","name":"Dona glaseada","price":22.0,"cat":"Alimentos y bebidas","desc":"Esponjosa con glaseado dulce"},{"id":"p0094","biz":"b002","name":"Croissant de jamón y queso","price":45.0,"cat":"Alimentos y bebidas","desc":"Hojaldre horneado al momento"},{"id":"p0095","biz":"b002","name":"Pan baguete francés","price":25.0,"cat":"Alimentos y bebidas","desc":"Corteza crujiente"},{"id":"p0096","biz":"b002","name":"Galletas de mantequilla 12 unid","price":42.0,"cat":"Alimentos y bebidas","desc":"Ideales para el café"},{"id":"p0097","biz":"b002","name":"Cupcake decorado","price":35.0,"cat":"Alimentos y bebidas","desc":"Vainilla o chocolate con betún","off":true},{"id":"p0098","biz":"b002","name":"Pastel de zanahoria","price":420.0,"cat":"Alimentos y bebidas","desc":"Con betún de queso crema"},{"id":"p0099","biz":"b002","name":"Café americano caliente 12 oz","price":30.0,"cat":"Alimentos y bebidas","desc":"Café recién filtrado"},{"id":"p0100","biz":"b002","name":"Chocolate caliente 12 oz","price":38.0,"cat":"Alimentos y bebidas","desc":"Preparado con leche entera"},{"id":"p0101","biz":"b002","name":"Pan dulce surtido 6 unid (Económico)","price":35.0,"cat":"Alimentos y bebidas","desc":"Semitas, quesadillas y cachitos"},{"id":"p0102","biz":"b002","name":"Pastel tres leches mediano (Económico)","price":450.0,"cat":"Alimentos y bebidas","desc":"Rinde 8 a 10 porciones"},{"id":"p0103","biz":"b002","name":"Pan molde blanco grande (Económico)","price":48.0,"cat":"Alimentos y bebidas","desc":"Rebanado suave para sándwich"},{"id":"p0104","biz":"b002","name":"Pan molde integral (Económico)","price":54.0,"cat":"Alimentos y bebidas","desc":"Con fibra y semillas"},{"id":"p0105","biz":"b002","name":"Semita de yema (Económico)","price":12.0,"cat":"Alimentos y bebidas","desc":"Receta tradicional recién horneada"},{"id":"p0106","biz":"b002","name":"Quesadilla artesanal (Económico)","price":15.0,"cat":"Alimentos y bebidas","desc":"Elaborada con queso fresco"},{"id":"p0107","biz":"b002","name":"Rosquillas de maíz bolsa (Económico)","price":40.0,"cat":"Alimentos y bebidas","desc":"Crujientes y horneadas"},{"id":"p0108","biz":"b002","name":"Pastel de chocolate (Económico)","price":480.0,"cat":"Alimentos y bebidas","desc":"Cobertura cremosa de cacao"},{"id":"p0109","biz":"b002","name":"Budín de pan porción (Económico)","price":30.0,"cat":"Alimentos y bebidas","desc":"Con pasas y toque de canela"},{"id":"p0110","biz":"b002","name":"Bollitos de mantequilla 8 unid (Económico)","price":32.0,"cat":"Alimentos y bebidas","desc":"Suaves para acompañar comidas"},{"id":"p0111","biz":"b002","name":"Empanada de piña (Económico)","price":16.0,"cat":"Alimentos y bebidas","desc":"Relleno natural de piña"},{"id":"p0112","biz":"b002","name":"Empanada de leche (Económico)","price":16.0,"cat":"Alimentos y bebidas","desc":"Rellena de manjar casero"},{"id":"p0113","biz":"b002","name":"Dona glaseada (Económico)","price":22.0,"cat":"Alimentos y bebidas","desc":"Esponjosa con glaseado dulce"},{"id":"p0114","biz":"b002","name":"Croissant de jamón y queso (Económico)","price":45.0,"cat":"Alimentos y bebidas","desc":"Hojaldre horneado al momento","off":true},{"id":"p0115","biz":"b002","name":"Pan baguete francés (Económico)","price":25.0,"cat":"Alimentos y bebidas","desc":"Corteza crujiente"},{"id":"p0116","biz":"b002","name":"Galletas de mantequilla 12 unid (Económico)","price":42.0,"cat":"Alimentos y bebidas","desc":"Ideales para el café"},{"id":"p0117","biz":"b002","name":"Cupcake decorado (Económico)","price":35.0,"cat":"Alimentos y bebidas","desc":"Vainilla o chocolate con betún"},{"id":"p0118","biz":"b002","name":"Pastel de zanahoria (Económico)","price":420.0,"cat":"Alimentos y bebidas","desc":"Con betún de queso crema"},{"id":"p0119","biz":"b002","name":"Café americano caliente 12 oz (Económico)","price":30.0,"cat":"Alimentos y bebidas","desc":"Café recién filtrado"},{"id":"p0120","biz":"b002","name":"Chocolate caliente 12 oz (Económico)","price":38.0,"cat":"Alimentos y bebidas","desc":"Preparado con leche entera"},{"id":"p0121","biz":"b002","name":"Pan dulce surtido 6 unid (Familiar)","price":39.2,"cat":"Alimentos y bebidas","desc":"Semitas, quesadillas y cachitos"},{"id":"p0122","biz":"b002","name":"Pastel tres leches mediano (Familiar)","price":504.0,"cat":"Alimentos y bebidas","desc":"Rinde 8 a 10 porciones"},{"id":"p0123","biz":"b002","name":"Pan molde blanco grande (Familiar)","price":53.76,"cat":"Alimentos y bebidas","desc":"Rebanado suave para sándwich"},{"id":"p0124","biz":"b002","name":"Pan molde integral (Familiar)","price":60.48,"cat":"Alimentos y bebidas","desc":"Con fibra y semillas"},{"id":"p0125","biz":"b002","name":"Semita de yema (Familiar)","price":13.44,"cat":"Alimentos y bebidas","desc":"Receta tradicional recién horneada"},{"id":"p0126","biz":"b002","name":"Quesadilla artesanal (Familiar)","price":16.8,"cat":"Alimentos y bebidas","desc":"Elaborada con queso fresco"},{"id":"p0127","biz":"b002","name":"Rosquillas de maíz bolsa (Familiar)","price":44.8,"cat":"Alimentos y bebidas","desc":"Crujientes y horneadas"},{"id":"p0128","biz":"b002","name":"Pastel de chocolate (Familiar)","price":537.6,"cat":"Alimentos y bebidas","desc":"Cobertura cremosa de cacao"},{"id":"p0129","biz":"b002","name":"Budín de pan porción (Familiar)","price":33.6,"cat":"Alimentos y bebidas","desc":"Con pasas y toque de canela"},{"id":"p0130","biz":"b002","name":"Bollitos de mantequilla 8 unid (Familiar)","price":35.84,"cat":"Alimentos y bebidas","desc":"Suaves para acompañar comidas"},{"id":"p0131","biz":"b002","name":"Empanada de piña (Familiar)","price":17.92,"cat":"Alimentos y bebidas","desc":"Relleno natural de piña","off":true},{"id":"p0132","biz":"b002","name":"Empanada de leche (Familiar)","price":17.92,"cat":"Alimentos y bebidas","desc":"Rellena de manjar casero"},{"id":"p0133","biz":"b002","name":"Dona glaseada (Familiar)","price":24.64,"cat":"Alimentos y bebidas","desc":"Esponjosa con glaseado dulce"},{"id":"p0134","biz":"b002","name":"Croissant de jamón y queso (Familiar)","price":50.4,"cat":"Alimentos y bebidas","desc":"Hojaldre horneado al momento"},{"id":"p0135","biz":"b002","name":"Pan baguete francés (Familiar)","price":28.0,"cat":"Alimentos y bebidas","desc":"Corteza crujiente"},{"id":"p0136","biz":"b002","name":"Galletas de mantequilla 12 unid (Familiar)","price":47.04,"cat":"Alimentos y bebidas","desc":"Ideales para el café"},{"id":"p0137","biz":"b002","name":"Cupcake decorado (Familiar)","price":39.2,"cat":"Alimentos y bebidas","desc":"Vainilla o chocolate con betún"},{"id":"p0138","biz":"b002","name":"Pastel de zanahoria (Familiar)","price":470.4,"cat":"Alimentos y bebidas","desc":"Con betún de queso crema"},{"id":"p0139","biz":"b002","name":"Café americano caliente 12 oz (Familiar)","price":33.6,"cat":"Alimentos y bebidas","desc":"Café recién filtrado"},{"id":"p0140","biz":"b002","name":"Chocolate caliente 12 oz (Familiar)","price":42.56,"cat":"Alimentos y bebidas","desc":"Preparado con leche entera"},{"id":"p0141","biz":"b002","name":"Pan dulce surtido 6 unid (Premium)","price":43.4,"cat":"Alimentos y bebidas","desc":"Semitas, quesadillas y cachitos"},{"id":"p0142","biz":"b002","name":"Pastel tres leches mediano (Premium)","price":558.0,"cat":"Alimentos y bebidas","desc":"Rinde 8 a 10 porciones"},{"id":"p0143","biz":"b002","name":"Pan molde blanco grande (Premium)","price":59.52,"cat":"Alimentos y bebidas","desc":"Rebanado suave para sándwich"},{"id":"p0144","biz":"b002","name":"Pan molde integral (Premium)","price":66.96,"cat":"Alimentos y bebidas","desc":"Con fibra y semillas"},{"id":"p0145","biz":"b002","name":"Semita de yema (Premium)","price":14.88,"cat":"Alimentos y bebidas","desc":"Receta tradicional recién horneada"},{"id":"p0146","biz":"b002","name":"Quesadilla artesanal (Premium)","price":18.6,"cat":"Alimentos y bebidas","desc":"Elaborada con queso fresco"},{"id":"p0147","biz":"b002","name":"Rosquillas de maíz bolsa (Premium)","price":49.6,"cat":"Alimentos y bebidas","desc":"Crujientes y horneadas"},{"id":"p0148","biz":"b002","name":"Pastel de chocolate (Premium)","price":595.2,"cat":"Alimentos y bebidas","desc":"Cobertura cremosa de cacao","off":true},{"id":"p0149","biz":"b002","name":"Budín de pan porción (Premium)","price":37.2,"cat":"Alimentos y bebidas","desc":"Con pasas y toque de canela"},{"id":"p0150","biz":"b002","name":"Bollitos de mantequilla 8 unid (Premium)","price":39.68,"cat":"Alimentos y bebidas","desc":"Suaves para acompañar comidas"},{"id":"p0151","biz":"b002","name":"Empanada de piña (Premium)","price":19.84,"cat":"Alimentos y bebidas","desc":"Relleno natural de piña"},{"id":"p0152","biz":"b002","name":"Empanada de leche (Premium)","price":19.84,"cat":"Alimentos y bebidas","desc":"Rellena de manjar casero"},{"id":"p0153","biz":"b002","name":"Dona glaseada (Premium)","price":27.28,"cat":"Alimentos y bebidas","desc":"Esponjosa con glaseado dulce"},{"id":"p0154","biz":"b002","name":"Croissant de jamón y queso (Premium)","price":55.8,"cat":"Alimentos y bebidas","desc":"Hojaldre horneado al momento"},{"id":"p0155","biz":"b002","name":"Pan baguete francés (Premium)","price":31.0,"cat":"Alimentos y bebidas","desc":"Corteza crujiente"},{"id":"p0156","biz":"b002","name":"Galletas de mantequilla 12 unid (Premium)","price":52.08,"cat":"Alimentos y bebidas","desc":"Ideales para el café"},{"id":"p0157","biz":"b002","name":"Cupcake decorado (Premium)","price":43.4,"cat":"Alimentos y bebidas","desc":"Vainilla o chocolate con betún"},{"id":"p0158","biz":"b002","name":"Pastel de zanahoria (Premium)","price":520.8,"cat":"Alimentos y bebidas","desc":"Con betún de queso crema"},{"id":"p0159","biz":"b002","name":"Café americano caliente 12 oz (Premium)","price":37.2,"cat":"Alimentos y bebidas","desc":"Café recién filtrado"},{"id":"p0160","biz":"b002","name":"Chocolate caliente 12 oz (Premium)","price":47.12,"cat":"Alimentos y bebidas","desc":"Preparado con leche entera"},{"id":"p0161","biz":"b003","name":"Martillo de uña 16 oz","price":165.0,"cat":"Hogar y limpieza","desc":"Mango ergonómico antideslizante"},{"id":"p0162","biz":"b003","name":"Destornillador plano y cruz","price":95.0,"cat":"Hogar y limpieza","desc":"Juego de 2 piezas acero cromo"},{"id":"p0163","biz":"b003","name":"Alicate universal 8 pulg","price":180.0,"cat":"Hogar y limpieza","desc":"Corte y sujeción reforzada"},{"id":"p0164","biz":"b003","name":"Cinta métrica 5 m","price":110.0,"cat":"Hogar y limpieza","desc":"Carcasa resistente con freno"},{"id":"p0165","biz":"b003","name":"Llave ajustable 10 pulg","price":220.0,"cat":"Hogar y limpieza","desc":"Acero forjado cromado"},{"id":"p0166","biz":"b003","name":"Brocha para pintar 3 pulg","price":65.0,"cat":"Hogar y limpieza","desc":"Cerdas finas para acabado parejo"},{"id":"p0167","biz":"b003","name":"Rodillo para pintura 9 pulg","price":125.0,"cat":"Hogar y limpieza","desc":"Incluye felpa de alta densidad"},{"id":"p0168","biz":"b003","name":"Pintura látex blanca 1 galón","price":540.0,"cat":"Hogar y limpieza","desc":"Acabado mate interior y exterior"},{"id":"p0169","biz":"b003","name":"Cemento gris saco 42.5 kg","price":235.0,"cat":"Hogar y limpieza","desc":"Uso general estructural"},{"id":"p0170","biz":"b003","name":"Tubo PVC 1/2 pulg 6 m","price":95.0,"cat":"Hogar y limpieza","desc":"Presión para agua potable"},{"id":"p0171","biz":"b003","name":"Codo PVC 1/2 pulg","price":12.0,"cat":"Hogar y limpieza","desc":"Accesorio de unión estándar"},{"id":"p0172","biz":"b003","name":"Pegamento PVC 1/4 pinta","price":75.0,"cat":"Hogar y limpieza","desc":"Secado rápido para tubería"},{"id":"p0173","biz":"b003","name":"Candado de hierro 50 mm","price":145.0,"cat":"Hogar y limpieza","desc":"Incluye 3 llaves"},{"id":"p0174","biz":"b003","name":"Foco LED 12W luz blanca","price":55.0,"cat":"Hogar y limpieza","desc":"Ahorro de energía bajo consumo"},{"id":"p0175","biz":"b003","name":"Extensión eléctrica 5 m","price":190.0,"cat":"Hogar y limpieza","desc":"Cable reforzado 3 tomas"},{"id":"p0176","biz":"b003","name":"Toma corriente doble","price":68.0,"cat":"Hogar y limpieza","desc":"Placa blanca empotrable"},{"id":"p0177","biz":"b003","name":"Interruptor sencillo","price":58.0,"cat":"Hogar y limpieza","desc":"Mecanismo duradero","off":true},{"id":"p0178","biz":"b003","name":"Cinta aislante negra","price":28.0,"cat":"Hogar y limpieza","desc":"Rollo de 18 metros"},{"id":"p0179","biz":"b003","name":"Clavos de acero 2 pulg 1 lb","price":32.0,"cat":"Hogar y limpieza","desc":"Para madera y construcción"},{"id":"p0180","biz":"b003","name":"Lija de agua grano 120","price":18.0,"cat":"Hogar y limpieza","desc":"Hoja abrasiva multiuso"},{"id":"p0181","biz":"b003","name":"Guantes de trabajo reforzados","price":85.0,"cat":"General","desc":"Protección para manos"},{"id":"p0182","biz":"b003","name":"Lentes de seguridad claros","price":70.0,"cat":"General","desc":"Policarbonato resistente a impactos"},{"id":"p0183","biz":"b003","name":"Machete 22 pulg con vaina","price":210.0,"cat":"General","desc":"Hoja de acero templado"},{"id":"p0184","biz":"b003","name":"Lima triangular 6 pulg","price":62.0,"cat":"General","desc":"Para afilar herramientas"},{"id":"p0185","biz":"b003","name":"Soga de nylon 1/4 pulg 10 m","price":90.0,"cat":"General","desc":"Alta resistencia a la tensión"},{"id":"p0186","biz":"b003","name":"Martillo de uña 16 oz (Económico)","price":165.0,"cat":"Hogar y limpieza","desc":"Mango ergonómico antideslizante"},{"id":"p0187","biz":"b003","name":"Destornillador plano y cruz (Económico)","price":95.0,"cat":"Hogar y limpieza","desc":"Juego de 2 piezas acero cromo"},{"id":"p0188","biz":"b003","name":"Alicate universal 8 pulg (Económico)","price":180.0,"cat":"Hogar y limpieza","desc":"Corte y sujeción reforzada"},{"id":"p0189","biz":"b003","name":"Cinta métrica 5 m (Económico)","price":110.0,"cat":"Hogar y limpieza","desc":"Carcasa resistente con freno"},{"id":"p0190","biz":"b003","name":"Llave ajustable 10 pulg (Económico)","price":220.0,"cat":"Hogar y limpieza","desc":"Acero forjado cromado"},{"id":"p0191","biz":"b003","name":"Brocha para pintar 3 pulg (Económico)","price":65.0,"cat":"Hogar y limpieza","desc":"Cerdas finas para acabado parejo"},{"id":"p0192","biz":"b003","name":"Rodillo para pintura 9 pulg (Económico)","price":125.0,"cat":"Hogar y limpieza","desc":"Incluye felpa de alta densidad"},{"id":"p0193","biz":"b003","name":"Pintura látex blanca 1 galón (Económico)","price":540.0,"cat":"Hogar y limpieza","desc":"Acabado mate interior y exterior"},{"id":"p0194","biz":"b003","name":"Cemento gris saco 42.5 kg (Económico)","price":235.0,"cat":"Hogar y limpieza","desc":"Uso general estructural","off":true},{"id":"p0195","biz":"b003","name":"Tubo PVC 1/2 pulg 6 m (Económico)","price":95.0,"cat":"Hogar y limpieza","desc":"Presión para agua potable"},{"id":"p0196","biz":"b003","name":"Codo PVC 1/2 pulg (Económico)","price":12.0,"cat":"Hogar y limpieza","desc":"Accesorio de unión estándar"},{"id":"p0197","biz":"b003","name":"Pegamento PVC 1/4 pinta (Económico)","price":75.0,"cat":"Hogar y limpieza","desc":"Secado rápido para tubería"},{"id":"p0198","biz":"b003","name":"Candado de hierro 50 mm (Económico)","price":145.0,"cat":"Hogar y limpieza","desc":"Incluye 3 llaves"},{"id":"p0199","biz":"b003","name":"Foco LED 12W luz blanca (Económico)","price":55.0,"cat":"Hogar y limpieza","desc":"Ahorro de energía bajo consumo"},{"id":"p0200","biz":"b003","name":"Extensión eléctrica 5 m (Económico)","price":190.0,"cat":"Hogar y limpieza","desc":"Cable reforzado 3 tomas"},{"id":"p0201","biz":"b003","name":"Toma corriente doble (Económico)","price":68.0,"cat":"Hogar y limpieza","desc":"Placa blanca empotrable"},{"id":"p0202","biz":"b003","name":"Interruptor sencillo (Económico)","price":58.0,"cat":"Hogar y limpieza","desc":"Mecanismo duradero"},{"id":"p0203","biz":"b003","name":"Cinta aislante negra (Económico)","price":28.0,"cat":"Hogar y limpieza","desc":"Rollo de 18 metros"},{"id":"p0204","biz":"b003","name":"Clavos de acero 2 pulg 1 lb (Económico)","price":32.0,"cat":"Hogar y limpieza","desc":"Para madera y construcción"},{"id":"p0205","biz":"b003","name":"Lija de agua grano 120 (Económico)","price":18.0,"cat":"Hogar y limpieza","desc":"Hoja abrasiva multiuso"},{"id":"p0206","biz":"b003","name":"Guantes de trabajo reforzados (Económico)","price":85.0,"cat":"General","desc":"Protección para manos"},{"id":"p0207","biz":"b003","name":"Lentes de seguridad claros (Económico)","price":70.0,"cat":"General","desc":"Policarbonato resistente a impactos"},{"id":"p0208","biz":"b003","name":"Machete 22 pulg con vaina (Económico)","price":210.0,"cat":"General","desc":"Hoja de acero templado"},{"id":"p0209","biz":"b003","name":"Lima triangular 6 pulg (Económico)","price":62.0,"cat":"General","desc":"Para afilar herramientas"},{"id":"p0210","biz":"b003","name":"Soga de nylon 1/4 pulg 10 m (Económico)","price":90.0,"cat":"General","desc":"Alta resistencia a la tensión"},{"id":"p0211","biz":"b003","name":"Martillo de uña 16 oz (Familiar)","price":184.8,"cat":"Hogar y limpieza","desc":"Mango ergonómico antideslizante","off":true},{"id":"p0212","biz":"b003","name":"Destornillador plano y cruz (Familiar)","price":106.4,"cat":"Hogar y limpieza","desc":"Juego de 2 piezas acero cromo"},{"id":"p0213","biz":"b003","name":"Alicate universal 8 pulg (Familiar)","price":201.6,"cat":"Hogar y limpieza","desc":"Corte y sujeción reforzada"},{"id":"p0214","biz":"b003","name":"Cinta métrica 5 m (Familiar)","price":123.2,"cat":"Hogar y limpieza","desc":"Carcasa resistente con freno"},{"id":"p0215","biz":"b003","name":"Llave ajustable 10 pulg (Familiar)","price":246.4,"cat":"Hogar y limpieza","desc":"Acero forjado cromado"},{"id":"p0216","biz":"b003","name":"Brocha para pintar 3 pulg (Familiar)","price":72.8,"cat":"Hogar y limpieza","desc":"Cerdas finas para acabado parejo"},{"id":"p0217","biz":"b003","name":"Rodillo para pintura 9 pulg (Familiar)","price":140.0,"cat":"Hogar y limpieza","desc":"Incluye felpa de alta densidad"},{"id":"p0218","biz":"b003","name":"Pintura látex blanca 1 galón (Familiar)","price":604.8,"cat":"Hogar y limpieza","desc":"Acabado mate interior y exterior"},{"id":"p0219","biz":"b003","name":"Cemento gris saco 42.5 kg (Familiar)","price":263.2,"cat":"Hogar y limpieza","desc":"Uso general estructural"},{"id":"p0220","biz":"b003","name":"Tubo PVC 1/2 pulg 6 m (Familiar)","price":106.4,"cat":"Hogar y limpieza","desc":"Presión para agua potable"},{"id":"p0221","biz":"b003","name":"Codo PVC 1/2 pulg (Familiar)","price":13.44,"cat":"Hogar y limpieza","desc":"Accesorio de unión estándar"},{"id":"p0222","biz":"b003","name":"Pegamento PVC 1/4 pinta (Familiar)","price":84.0,"cat":"Hogar y limpieza","desc":"Secado rápido para tubería"},{"id":"p0223","biz":"b003","name":"Candado de hierro 50 mm (Familiar)","price":162.4,"cat":"Hogar y limpieza","desc":"Incluye 3 llaves"},{"id":"p0224","biz":"b003","name":"Foco LED 12W luz blanca (Familiar)","price":61.6,"cat":"Hogar y limpieza","desc":"Ahorro de energía bajo consumo"},{"id":"p0225","biz":"b003","name":"Extensión eléctrica 5 m (Familiar)","price":212.8,"cat":"Hogar y limpieza","desc":"Cable reforzado 3 tomas"},{"id":"p0226","biz":"b003","name":"Toma corriente doble (Familiar)","price":76.16,"cat":"Hogar y limpieza","desc":"Placa blanca empotrable"},{"id":"p0227","biz":"b003","name":"Interruptor sencillo (Familiar)","price":64.96,"cat":"Hogar y limpieza","desc":"Mecanismo duradero"},{"id":"p0228","biz":"b003","name":"Cinta aislante negra (Familiar)","price":31.36,"cat":"Hogar y limpieza","desc":"Rollo de 18 metros","off":true},{"id":"p0229","biz":"b003","name":"Clavos de acero 2 pulg 1 lb (Familiar)","price":35.84,"cat":"Hogar y limpieza","desc":"Para madera y construcción"},{"id":"p0230","biz":"b003","name":"Lija de agua grano 120 (Familiar)","price":20.16,"cat":"Hogar y limpieza","desc":"Hoja abrasiva multiuso"},{"id":"p0231","biz":"b003","name":"Guantes de trabajo reforzados (Familiar)","price":95.2,"cat":"General","desc":"Protección para manos"},{"id":"p0232","biz":"b003","name":"Lentes de seguridad claros (Familiar)","price":78.4,"cat":"General","desc":"Policarbonato resistente a impactos"},{"id":"p0233","biz":"b003","name":"Machete 22 pulg con vaina (Familiar)","price":235.2,"cat":"General","desc":"Hoja de acero templado"},{"id":"p0234","biz":"b003","name":"Lima triangular 6 pulg (Familiar)","price":69.44,"cat":"General","desc":"Para afilar herramientas"},{"id":"p0235","biz":"b003","name":"Soga de nylon 1/4 pulg 10 m (Familiar)","price":100.8,"cat":"General","desc":"Alta resistencia a la tensión"},{"id":"p0236","biz":"b003","name":"Martillo de uña 16 oz (Premium)","price":204.6,"cat":"Hogar y limpieza","desc":"Mango ergonómico antideslizante"},{"id":"p0237","biz":"b003","name":"Destornillador plano y cruz (Premium)","price":117.8,"cat":"Hogar y limpieza","desc":"Juego de 2 piezas acero cromo"},{"id":"p0238","biz":"b003","name":"Alicate universal 8 pulg (Premium)","price":223.2,"cat":"Hogar y limpieza","desc":"Corte y sujeción reforzada"},{"id":"p0239","biz":"b003","name":"Cinta métrica 5 m (Premium)","price":136.4,"cat":"Hogar y limpieza","desc":"Carcasa resistente con freno"},{"id":"p0240","biz":"b003","name":"Llave ajustable 10 pulg (Premium)","price":272.8,"cat":"Hogar y limpieza","desc":"Acero forjado cromado"},{"id":"p0241","biz":"b004","name":"Cable USB-C carga rápida 1 m","price":140.0,"cat":"Tecnología","desc":"Soporta hasta 3A y transferencia"},{"id":"p0242","biz":"b004","name":"Cable Lightning iPhone 1 m","price":160.0,"cat":"Tecnología","desc":"Certificado carga estable"},{"id":"p0243","biz":"b004","name":"Cargador de pared 25W USB-C","price":320.0,"cat":"Tecnología","desc":"Carga rápida segura"},{"id":"p0244","biz":"b004","name":"Cargador doble USB para auto","price":195.0,"cat":"Tecnología","desc":"12V/24V compacto"},{"id":"p0245","biz":"b004","name":"Audífonos inalámbricos Bluetooth","price":480.0,"cat":"Tecnología","desc":"Estuche de carga y micrófono"},{"id":"p0246","biz":"b004","name":"Audífonos alámbricos 3.5 mm","price":120.0,"cat":"Tecnología","desc":"Sonido nítido con manos libres"},{"id":"p0247","biz":"b004","name":"Vidrio templado protector","price":110.0,"cat":"Tecnología","desc":"Dureza 9H anti rayones"},{"id":"p0248","biz":"b004","name":"Funda protectora silicón","price":150.0,"cat":"Tecnología","desc":"Amortigua caídas y golpes"},{"id":"p0249","biz":"b004","name":"Power Bank 10,000 mAh","price":590.0,"cat":"Tecnología","desc":"Doble salida USB portátil"},{"id":"p0250","biz":"b004","name":"Memoria MicroSD 64 GB","price":260.0,"cat":"Tecnología","desc":"Clase 10 alta velocidad"},{"id":"p0251","biz":"b004","name":"Memoria USB 32 GB","price":185.0,"cat":"Tecnología","desc":"Almacenamiento portátil"},{"id":"p0252","biz":"b004","name":"Mouse inalámbrico óptico","price":240.0,"cat":"Tecnología","desc":"Receptor USB 2.4 GHz"},{"id":"p0253","biz":"b004","name":"Teclado USB estándar","price":290.0,"cat":"Tecnología","desc":"Español con teclado numérico"},{"id":"p0254","biz":"b004","name":"Parlante Bluetooth portátil","price":520.0,"cat":"Tecnología","desc":"Batería recargable y radio FM"},{"id":"p0255","biz":"b004","name":"Soporte celular para escritorio","price":130.0,"cat":"Tecnología","desc":"Ángulo ajustable plegable"},{"id":"p0256","biz":"b004","name":"Soporte magnético para auto","price":175.0,"cat":"Tecnología","desc":"Fijación firme en rejilla"},{"id":"p0257","biz":"b004","name":"Adaptador OTG USB-C a USB","price":85.0,"cat":"Tecnología","desc":"Conecta memorias al teléfono","off":true},{"id":"p0258","biz":"b004","name":"Aro de luz LED 10 pulg","price":450.0,"cat":"Tecnología","desc":"Con trípode para fotos y videos"},{"id":"p0259","biz":"b004","name":"Smartwatch deportivo básico","price":680.0,"cat":"Tecnología","desc":"Notificaciones y contador de pasos"},{"id":"p0260","biz":"b004","name":"Regleta protectora 6 tomas","price":310.0,"cat":"Tecnología","desc":"Protección contra picos de voltaje"},{"id":"p0261","biz":"b004","name":"Cable USB-C carga rápida 1 m (Económico)","price":140.0,"cat":"Tecnología","desc":"Soporta hasta 3A y transferencia"},{"id":"p0262","biz":"b004","name":"Cable Lightning iPhone 1 m (Económico)","price":160.0,"cat":"Tecnología","desc":"Certificado carga estable"},{"id":"p0263","biz":"b004","name":"Cargador de pared 25W USB-C (Económico)","price":320.0,"cat":"Tecnología","desc":"Carga rápida segura"},{"id":"p0264","biz":"b004","name":"Cargador doble USB para auto (Económico)","price":195.0,"cat":"Tecnología","desc":"12V/24V compacto"},{"id":"p0265","biz":"b004","name":"Audífonos inalámbricos Bluetooth (Económico)","price":480.0,"cat":"Tecnología","desc":"Estuche de carga y micrófono"},{"id":"p0266","biz":"b004","name":"Audífonos alámbricos 3.5 mm (Económico)","price":120.0,"cat":"Tecnología","desc":"Sonido nítido con manos libres"},{"id":"p0267","biz":"b004","name":"Vidrio templado protector (Económico)","price":110.0,"cat":"Tecnología","desc":"Dureza 9H anti rayones"},{"id":"p0268","biz":"b004","name":"Funda protectora silicón (Económico)","price":150.0,"cat":"Tecnología","desc":"Amortigua caídas y golpes"},{"id":"p0269","biz":"b004","name":"Power Bank 10,000 mAh (Económico)","price":590.0,"cat":"Tecnología","desc":"Doble salida USB portátil"},{"id":"p0270","biz":"b004","name":"Memoria MicroSD 64 GB (Económico)","price":260.0,"cat":"Tecnología","desc":"Clase 10 alta velocidad"},{"id":"p0271","biz":"b004","name":"Memoria USB 32 GB (Económico)","price":185.0,"cat":"Tecnología","desc":"Almacenamiento portátil"},{"id":"p0272","biz":"b004","name":"Mouse inalámbrico óptico (Económico)","price":240.0,"cat":"Tecnología","desc":"Receptor USB 2.4 GHz"},{"id":"p0273","biz":"b004","name":"Teclado USB estándar (Económico)","price":290.0,"cat":"Tecnología","desc":"Español con teclado numérico"},{"id":"p0274","biz":"b004","name":"Parlante Bluetooth portátil (Económico)","price":520.0,"cat":"Tecnología","desc":"Batería recargable y radio FM","off":true},{"id":"p0275","biz":"b004","name":"Soporte celular para escritorio (Económico)","price":130.0,"cat":"Tecnología","desc":"Ángulo ajustable plegable"},{"id":"p0276","biz":"b004","name":"Soporte magnético para auto (Económico)","price":175.0,"cat":"Tecnología","desc":"Fijación firme en rejilla"},{"id":"p0277","biz":"b004","name":"Adaptador OTG USB-C a USB (Económico)","price":85.0,"cat":"Tecnología","desc":"Conecta memorias al teléfono"},{"id":"p0278","biz":"b004","name":"Aro de luz LED 10 pulg (Económico)","price":450.0,"cat":"Tecnología","desc":"Con trípode para fotos y videos"},{"id":"p0279","biz":"b004","name":"Smartwatch deportivo básico (Económico)","price":680.0,"cat":"Tecnología","desc":"Notificaciones y contador de pasos"},{"id":"p0280","biz":"b004","name":"Regleta protectora 6 tomas (Económico)","price":310.0,"cat":"Tecnología","desc":"Protección contra picos de voltaje"},{"id":"p0281","biz":"b004","name":"Cable USB-C carga rápida 1 m (Familiar)","price":156.8,"cat":"Tecnología","desc":"Soporta hasta 3A y transferencia"},{"id":"p0282","biz":"b004","name":"Cable Lightning iPhone 1 m (Familiar)","price":179.2,"cat":"Tecnología","desc":"Certificado carga estable"},{"id":"p0283","biz":"b004","name":"Cargador de pared 25W USB-C (Familiar)","price":358.4,"cat":"Tecnología","desc":"Carga rápida segura"},{"id":"p0284","biz":"b004","name":"Cargador doble USB para auto (Familiar)","price":218.4,"cat":"Tecnología","desc":"12V/24V compacto"},{"id":"p0285","biz":"b004","name":"Audífonos inalámbricos Bluetooth (Familiar)","price":537.6,"cat":"Tecnología","desc":"Estuche de carga y micrófono"},{"id":"p0286","biz":"b004","name":"Audífonos alámbricos 3.5 mm (Familiar)","price":134.4,"cat":"Tecnología","desc":"Sonido nítido con manos libres"},{"id":"p0287","biz":"b004","name":"Vidrio templado protector (Familiar)","price":123.2,"cat":"Tecnología","desc":"Dureza 9H anti rayones"},{"id":"p0288","biz":"b004","name":"Funda protectora silicón (Familiar)","price":168.0,"cat":"Tecnología","desc":"Amortigua caídas y golpes"},{"id":"p0289","biz":"b004","name":"Power Bank 10,000 mAh (Familiar)","price":660.8,"cat":"Tecnología","desc":"Doble salida USB portátil"},{"id":"p0290","biz":"b004","name":"Memoria MicroSD 64 GB (Familiar)","price":291.2,"cat":"Tecnología","desc":"Clase 10 alta velocidad"},{"id":"p0291","biz":"b004","name":"Memoria USB 32 GB (Familiar)","price":207.2,"cat":"Tecnología","desc":"Almacenamiento portátil","off":true},{"id":"p0292","biz":"b004","name":"Mouse inalámbrico óptico (Familiar)","price":268.8,"cat":"Tecnología","desc":"Receptor USB 2.4 GHz"},{"id":"p0293","biz":"b004","name":"Teclado USB estándar (Familiar)","price":324.8,"cat":"Tecnología","desc":"Español con teclado numérico"},{"id":"p0294","biz":"b004","name":"Parlante Bluetooth portátil (Familiar)","price":582.4,"cat":"Tecnología","desc":"Batería recargable y radio FM"},{"id":"p0295","biz":"b004","name":"Soporte celular para escritorio (Familiar)","price":145.6,"cat":"Tecnología","desc":"Ángulo ajustable plegable"},{"id":"p0296","biz":"b004","name":"Soporte magnético para auto (Familiar)","price":196.0,"cat":"Tecnología","desc":"Fijación firme en rejilla"},{"id":"p0297","biz":"b004","name":"Adaptador OTG USB-C a USB (Familiar)","price":95.2,"cat":"Tecnología","desc":"Conecta memorias al teléfono"},{"id":"p0298","biz":"b004","name":"Aro de luz LED 10 pulg (Familiar)","price":504.0,"cat":"Tecnología","desc":"Con trípode para fotos y videos"},{"id":"p0299","biz":"b004","name":"Smartwatch deportivo básico (Familiar)","price":761.6,"cat":"Tecnología","desc":"Notificaciones y contador de pasos"},{"id":"p0300","biz":"b004","name":"Regleta protectora 6 tomas (Familiar)","price":347.2,"cat":"Tecnología","desc":"Protección contra picos de voltaje"},{"id":"p0301","biz":"b004","name":"Cable USB-C carga rápida 1 m (Premium)","price":173.6,"cat":"Tecnología","desc":"Soporta hasta 3A y transferencia"},{"id":"p0302","biz":"b004","name":"Cable Lightning iPhone 1 m (Premium)","price":198.4,"cat":"Tecnología","desc":"Certificado carga estable"},{"id":"p0303","biz":"b004","name":"Cargador de pared 25W USB-C (Premium)","price":396.8,"cat":"Tecnología","desc":"Carga rápida segura"},{"id":"p0304","biz":"b004","name":"Cargador doble USB para auto (Premium)","price":241.8,"cat":"Tecnología","desc":"12V/24V compacto"},{"id":"p0305","biz":"b004","name":"Audífonos inalámbricos Bluetooth (Premium)","price":595.2,"cat":"Tecnología","desc":"Estuche de carga y micrófono"},{"id":"p0306","biz":"b004","name":"Audífonos alámbricos 3.5 mm (Premium)","price":148.8,"cat":"Tecnología","desc":"Sonido nítido con manos libres"},{"id":"p0307","biz":"b004","name":"Vidrio templado protector (Premium)","price":136.4,"cat":"Tecnología","desc":"Dureza 9H anti rayones"},{"id":"p0308","biz":"b004","name":"Funda protectora silicón (Premium)","price":186.0,"cat":"Tecnología","desc":"Amortigua caídas y golpes","off":true},{"id":"p0309","biz":"b004","name":"Power Bank 10,000 mAh (Premium)","price":731.6,"cat":"Tecnología","desc":"Doble salida USB portátil"},{"id":"p0310","biz":"b004","name":"Memoria MicroSD 64 GB (Premium)","price":322.4,"cat":"Tecnología","desc":"Clase 10 alta velocidad"},{"id":"p0311","biz":"b004","name":"Memoria USB 32 GB (Premium)","price":229.4,"cat":"Tecnología","desc":"Almacenamiento portátil"},{"id":"p0312","biz":"b004","name":"Mouse inalámbrico óptico (Premium)","price":297.6,"cat":"Tecnología","desc":"Receptor USB 2.4 GHz"},{"id":"p0313","biz":"b004","name":"Teclado USB estándar (Premium)","price":359.6,"cat":"Tecnología","desc":"Español con teclado numérico"},{"id":"p0314","biz":"b004","name":"Parlante Bluetooth portátil (Premium)","price":644.8,"cat":"Tecnología","desc":"Batería recargable y radio FM"},{"id":"p0315","biz":"b004","name":"Soporte celular para escritorio (Premium)","price":161.2,"cat":"Tecnología","desc":"Ángulo ajustable plegable"},{"id":"p0316","biz":"b004","name":"Soporte magnético para auto (Premium)","price":217.0,"cat":"Tecnología","desc":"Fijación firme en rejilla"},{"id":"p0317","biz":"b004","name":"Adaptador OTG USB-C a USB (Premium)","price":105.4,"cat":"Tecnología","desc":"Conecta memorias al teléfono"},{"id":"p0318","biz":"b004","name":"Aro de luz LED 10 pulg (Premium)","price":558.0,"cat":"Tecnología","desc":"Con trípode para fotos y videos"},{"id":"p0319","biz":"b004","name":"Smartwatch deportivo básico (Premium)","price":843.2,"cat":"Tecnología","desc":"Notificaciones y contador de pasos"},{"id":"p0320","biz":"b004","name":"Regleta protectora 6 tomas (Premium)","price":384.4,"cat":"Tecnología","desc":"Protección contra picos de voltaje"},{"id":"p0321","biz":"b005","name":"Acetaminofén 500 mg 10 tabletas","price":25.0,"cat":"Salud y cuidado","desc":"Alivio de dolor y fiebre"},{"id":"p0322","biz":"b005","name":"Ibuprofeno 400 mg 10 tabletas","price":38.0,"cat":"Salud y cuidado","desc":"Analgésico y antiinflamatorio"},{"id":"p0323","biz":"b005","name":"Suero oral sobres 4 unid","price":48.0,"cat":"Salud y cuidado","desc":"Rehidratación sabor manzana"},{"id":"p0324","biz":"b005","name":"Alcohol clínico 70% 250 ml","price":35.0,"cat":"Salud y cuidado","desc":"Antiséptico de uso externo"},{"id":"p0325","biz":"b005","name":"Agua oxigenada 120 ml","price":24.0,"cat":"Salud y cuidado","desc":"Limpieza de heridas leves"},{"id":"p0326","biz":"b005","name":"Curitas adhesivas caja 20 unid","price":30.0,"cat":"Salud y cuidado","desc":"Protección flexible transpirable"},{"id":"p0327","biz":"b005","name":"Gasa estéril paquete 10 unid","price":42.0,"cat":"Salud y cuidado","desc":"Algodón absorbente para curaciones"},{"id":"p0328","biz":"b005","name":"Venda elástica 3 pulg","price":45.0,"cat":"Salud y cuidado","desc":"Soporte y compresión"},{"id":"p0329","biz":"b005","name":"Termómetro digital","price":135.0,"cat":"Salud y cuidado","desc":"Lectura rápida con alarma"},{"id":"p0330","biz":"b005","name":"Mascarillas quirúrgicas 10 unid","price":40.0,"cat":"Salud y cuidado","desc":"Triple capa desechables"},{"id":"p0331","biz":"b005","name":"Gel antibacterial 250 ml","price":52.0,"cat":"Salud y cuidado","desc":"Limpieza de manos sin enjuague"},{"id":"p0332","biz":"b005","name":"Vitamina C 500 mg 30 tabletas","price":95.0,"cat":"Salud y cuidado","desc":"Suplemento para defensas"},{"id":"p0333","biz":"b005","name":"Complejo B 30 tabletas","price":110.0,"cat":"Salud y cuidado","desc":"Energía y sistema nervioso"},{"id":"p0334","biz":"b005","name":"Jarabe para la tos 120 ml","price":125.0,"cat":"Salud y cuidado","desc":"Alivio de garganta y flema"},{"id":"p0335","biz":"b005","name":"Antihistamínico 10 tabletas","price":55.0,"cat":"Salud y cuidado","desc":"Alivio de alergias estacionales"},{"id":"p0336","biz":"b005","name":"Crema hidratante corporal 400 ml","price":145.0,"cat":"Salud y cuidado","desc":"Piel suave todo el día"},{"id":"p0337","biz":"b005","name":"Protector solar FPS 50 120 ml","price":280.0,"cat":"Salud y cuidado","desc":"Protección UVA/UVB","off":true},{"id":"p0338","biz":"b005","name":"Pasta dental fluoruro 100 ml","price":48.0,"cat":"Salud y cuidado","desc":"Protección anticaries"},{"id":"p0339","biz":"b005","name":"Cepillo dental cerdas suaves","price":32.0,"cat":"Salud y cuidado","desc":"Limpieza delicada de encías"},{"id":"p0340","biz":"b005","name":"Jabón líquido antibacterial 300 ml","price":65.0,"cat":"Salud y cuidado","desc":"Cuidado diario de manos"},{"id":"p0341","biz":"b005","name":"Acetaminofén 500 mg 10 tabletas (Económico)","price":25.0,"cat":"Salud y cuidado","desc":"Alivio de dolor y fiebre"},{"id":"p0342","biz":"b005","name":"Ibuprofeno 400 mg 10 tabletas (Económico)","price":38.0,"cat":"Salud y cuidado","desc":"Analgésico y antiinflamatorio"},{"id":"p0343","biz":"b005","name":"Suero oral sobres 4 unid (Económico)","price":48.0,"cat":"Salud y cuidado","desc":"Rehidratación sabor manzana"},{"id":"p0344","biz":"b005","name":"Alcohol clínico 70% 250 ml (Económico)","price":35.0,"cat":"Salud y cuidado","desc":"Antiséptico de uso externo"},{"id":"p0345","biz":"b005","name":"Agua oxigenada 120 ml (Económico)","price":24.0,"cat":"Salud y cuidado","desc":"Limpieza de heridas leves"},{"id":"p0346","biz":"b005","name":"Curitas adhesivas caja 20 unid (Económico)","price":30.0,"cat":"Salud y cuidado","desc":"Protección flexible transpirable"},{"id":"p0347","biz":"b005","name":"Gasa estéril paquete 10 unid (Económico)","price":42.0,"cat":"Salud y cuidado","desc":"Algodón absorbente para curaciones"},{"id":"p0348","biz":"b005","name":"Venda elástica 3 pulg (Económico)","price":45.0,"cat":"Salud y cuidado","desc":"Soporte y compresión"},{"id":"p0349","biz":"b005","name":"Termómetro digital (Económico)","price":135.0,"cat":"Salud y cuidado","desc":"Lectura rápida con alarma"},{"id":"p0350","biz":"b005","name":"Mascarillas quirúrgicas 10 unid (Económico)","price":40.0,"cat":"Salud y cuidado","desc":"Triple capa desechables"},{"id":"p0351","biz":"b005","name":"Gel antibacterial 250 ml (Económico)","price":52.0,"cat":"Salud y cuidado","desc":"Limpieza de manos sin enjuague"},{"id":"p0352","biz":"b005","name":"Vitamina C 500 mg 30 tabletas (Económico)","price":95.0,"cat":"Salud y cuidado","desc":"Suplemento para defensas"},{"id":"p0353","biz":"b005","name":"Complejo B 30 tabletas (Económico)","price":110.0,"cat":"Salud y cuidado","desc":"Energía y sistema nervioso"},{"id":"p0354","biz":"b005","name":"Jarabe para la tos 120 ml (Económico)","price":125.0,"cat":"Salud y cuidado","desc":"Alivio de garganta y flema","off":true},{"id":"p0355","biz":"b005","name":"Antihistamínico 10 tabletas (Económico)","price":55.0,"cat":"Salud y cuidado","desc":"Alivio de alergias estacionales"},{"id":"p0356","biz":"b005","name":"Crema hidratante corporal 400 ml (Económico)","price":145.0,"cat":"Salud y cuidado","desc":"Piel suave todo el día"},{"id":"p0357","biz":"b005","name":"Protector solar FPS 50 120 ml (Económico)","price":280.0,"cat":"Salud y cuidado","desc":"Protección UVA/UVB"},{"id":"p0358","biz":"b005","name":"Pasta dental fluoruro 100 ml (Económico)","price":48.0,"cat":"Salud y cuidado","desc":"Protección anticaries"},{"id":"p0359","biz":"b005","name":"Cepillo dental cerdas suaves (Económico)","price":32.0,"cat":"Salud y cuidado","desc":"Limpieza delicada de encías"},{"id":"p0360","biz":"b005","name":"Jabón líquido antibacterial 300 ml (Económico)","price":65.0,"cat":"Salud y cuidado","desc":"Cuidado diario de manos"},{"id":"p0361","biz":"b005","name":"Acetaminofén 500 mg 10 tabletas (Familiar)","price":28.0,"cat":"Salud y cuidado","desc":"Alivio de dolor y fiebre"},{"id":"p0362","biz":"b005","name":"Ibuprofeno 400 mg 10 tabletas (Familiar)","price":42.56,"cat":"Salud y cuidado","desc":"Analgésico y antiinflamatorio"},{"id":"p0363","biz":"b005","name":"Suero oral sobres 4 unid (Familiar)","price":53.76,"cat":"Salud y cuidado","desc":"Rehidratación sabor manzana"},{"id":"p0364","biz":"b005","name":"Alcohol clínico 70% 250 ml (Familiar)","price":39.2,"cat":"Salud y cuidado","desc":"Antiséptico de uso externo"},{"id":"p0365","biz":"b005","name":"Agua oxigenada 120 ml (Familiar)","price":26.88,"cat":"Salud y cuidado","desc":"Limpieza de heridas leves"},{"id":"p0366","biz":"b005","name":"Curitas adhesivas caja 20 unid (Familiar)","price":33.6,"cat":"Salud y cuidado","desc":"Protección flexible transpirable"},{"id":"p0367","biz":"b005","name":"Gasa estéril paquete 10 unid (Familiar)","price":47.04,"cat":"Salud y cuidado","desc":"Algodón absorbente para curaciones"},{"id":"p0368","biz":"b005","name":"Venda elástica 3 pulg (Familiar)","price":50.4,"cat":"Salud y cuidado","desc":"Soporte y compresión"},{"id":"p0369","biz":"b005","name":"Termómetro digital (Familiar)","price":151.2,"cat":"Salud y cuidado","desc":"Lectura rápida con alarma"},{"id":"p0370","biz":"b005","name":"Mascarillas quirúrgicas 10 unid (Familiar)","price":44.8,"cat":"Salud y cuidado","desc":"Triple capa desechables"},{"id":"p0371","biz":"b005","name":"Gel antibacterial 250 ml (Familiar)","price":58.24,"cat":"Salud y cuidado","desc":"Limpieza de manos sin enjuague","off":true},{"id":"p0372","biz":"b005","name":"Vitamina C 500 mg 30 tabletas (Familiar)","price":106.4,"cat":"Salud y cuidado","desc":"Suplemento para defensas"},{"id":"p0373","biz":"b005","name":"Complejo B 30 tabletas (Familiar)","price":123.2,"cat":"Salud y cuidado","desc":"Energía y sistema nervioso"},{"id":"p0374","biz":"b005","name":"Jarabe para la tos 120 ml (Familiar)","price":140.0,"cat":"Salud y cuidado","desc":"Alivio de garganta y flema"},{"id":"p0375","biz":"b005","name":"Antihistamínico 10 tabletas (Familiar)","price":61.6,"cat":"Salud y cuidado","desc":"Alivio de alergias estacionales"},{"id":"p0376","biz":"b005","name":"Crema hidratante corporal 400 ml (Familiar)","price":162.4,"cat":"Salud y cuidado","desc":"Piel suave todo el día"},{"id":"p0377","biz":"b005","name":"Protector solar FPS 50 120 ml (Familiar)","price":313.6,"cat":"Salud y cuidado","desc":"Protección UVA/UVB"},{"id":"p0378","biz":"b005","name":"Pasta dental fluoruro 100 ml (Familiar)","price":53.76,"cat":"Salud y cuidado","desc":"Protección anticaries"},{"id":"p0379","biz":"b005","name":"Cepillo dental cerdas suaves (Familiar)","price":35.84,"cat":"Salud y cuidado","desc":"Limpieza delicada de encías"},{"id":"p0380","biz":"b005","name":"Jabón líquido antibacterial 300 ml (Familiar)","price":72.8,"cat":"Salud y cuidado","desc":"Cuidado diario de manos"},{"id":"p0381","biz":"b005","name":"Acetaminofén 500 mg 10 tabletas (Premium)","price":31.0,"cat":"Salud y cuidado","desc":"Alivio de dolor y fiebre"},{"id":"p0382","biz":"b005","name":"Ibuprofeno 400 mg 10 tabletas (Premium)","price":47.12,"cat":"Salud y cuidado","desc":"Analgésico y antiinflamatorio"},{"id":"p0383","biz":"b005","name":"Suero oral sobres 4 unid (Premium)","price":59.52,"cat":"Salud y cuidado","desc":"Rehidratación sabor manzana"},{"id":"p0384","biz":"b005","name":"Alcohol clínico 70% 250 ml (Premium)","price":43.4,"cat":"Salud y cuidado","desc":"Antiséptico de uso externo"},{"id":"p0385","biz":"b005","name":"Agua oxigenada 120 ml (Premium)","price":29.76,"cat":"Salud y cuidado","desc":"Limpieza de heridas leves"},{"id":"p0386","biz":"b005","name":"Curitas adhesivas caja 20 unid (Premium)","price":37.2,"cat":"Salud y cuidado","desc":"Protección flexible transpirable"},{"id":"p0387","biz":"b005","name":"Gasa estéril paquete 10 unid (Premium)","price":52.08,"cat":"Salud y cuidado","desc":"Algodón absorbente para curaciones"},{"id":"p0388","biz":"b005","name":"Venda elástica 3 pulg (Premium)","price":55.8,"cat":"Salud y cuidado","desc":"Soporte y compresión","off":true},{"id":"p0389","biz":"b005","name":"Termómetro digital (Premium)","price":167.4,"cat":"Salud y cuidado","desc":"Lectura rápida con alarma"},{"id":"p0390","biz":"b005","name":"Mascarillas quirúrgicas 10 unid (Premium)","price":49.6,"cat":"Salud y cuidado","desc":"Triple capa desechables"},{"id":"p0391","biz":"b005","name":"Gel antibacterial 250 ml (Premium)","price":64.48,"cat":"Salud y cuidado","desc":"Limpieza de manos sin enjuague"},{"id":"p0392","biz":"b005","name":"Vitamina C 500 mg 30 tabletas (Premium)","price":117.8,"cat":"Salud y cuidado","desc":"Suplemento para defensas"},{"id":"p0393","biz":"b005","name":"Complejo B 30 tabletas (Premium)","price":136.4,"cat":"Salud y cuidado","desc":"Energía y sistema nervioso"},{"id":"p0394","biz":"b005","name":"Jarabe para la tos 120 ml (Premium)","price":155.0,"cat":"Salud y cuidado","desc":"Alivio de garganta y flema"},{"id":"p0395","biz":"b005","name":"Antihistamínico 10 tabletas (Premium)","price":68.2,"cat":"Salud y cuidado","desc":"Alivio de alergias estacionales"},{"id":"p0396","biz":"b005","name":"Crema hidratante corporal 400 ml (Premium)","price":179.8,"cat":"Salud y cuidado","desc":"Piel suave todo el día"},{"id":"p0397","biz":"b005","name":"Protector solar FPS 50 120 ml (Premium)","price":347.2,"cat":"Salud y cuidado","desc":"Protección UVA/UVB"},{"id":"p0398","biz":"b005","name":"Pasta dental fluoruro 100 ml (Premium)","price":59.52,"cat":"Salud y cuidado","desc":"Protección anticaries"},{"id":"p0399","biz":"b005","name":"Cepillo dental cerdas suaves (Premium)","price":39.68,"cat":"Salud y cuidado","desc":"Limpieza delicada de encías"},{"id":"p0400","biz":"b005","name":"Jabón líquido antibacterial 300 ml (Premium)","price":80.6,"cat":"Salud y cuidado","desc":"Cuidado diario de manos"}];
+const blank=()=>({set:{name:'SMC Online Stores',comm:8,cur:'L'},cats:['General','Alimentos y bebidas','Hogar y limpieza','Tecnología','Moda','Salud y cuidado'],biz:[],prods:[]});
+let S=blank(),orders=[],cart={biz:null,items:{}},view='shop',atab='res',fb='all',fc='all',q='',sort='rel',mp=0,lim=24,alim=30,role='visitor',bid=null,menu=false,lerr='',ed=null,done=null,pid=null,pqty=1,pzoom=false,plightbox=false;
+const $=s=>document.querySelector(s),m=n=>(S.set.cur||'L')+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
+
+const FN_URL=SUPABASE_URL+'/functions/v1/smc-admin';
+const mailOf=u=>{u=String(u).trim().toLowerCase();return u.includes('@')?u:u+'@smc-online.app'};
+let SNAP=null,session=null,needsSetup=false;
+const copy=x=>JSON.parse(JSON.stringify(x));
+const fromBiz=r=>({id:r.id,name:r.name,emoji:r.emoji,desc:r.descr,phone:r.phone});
+const toBiz=b=>({id:b.id,name:b.name,emoji:b.emoji||'🏪',descr:b.desc||'',phone:b.phone||''});
+const fromProd=r=>({id:r.id,biz:r.biz,name:r.name,price:Number(r.price),cat:r.cat,desc:r.descr,emoji:r.emoji,off:r.off,img:r.img||undefined});
+const toProd=p=>({id:p.id,biz:p.biz,name:p.name,price:Number(p.price)||0,cat:p.cat||'General',descr:p.desc||'',emoji:p.emoji||'🛍️',off:!!p.off,img:p.img||null});
+const fromOrder=r=>({id:r.id,biz:r.biz,bizName:r.biz_name,items:Array.isArray(r.items)?r.items:[],total:Number(r.total||0),comm:Number(r.comm||0),status:r.status||'nuevo',ts:Number(r.ts||0)});
+
+async function ensureSb() {
+  if (!sb) sb = createSbClient();
+  return sb;
+}
+
+async function fnCall(action,payload){
+  try{
+    const c=await ensureSb();const {data}=await c.auth.getSession();
+    const h={'Content-Type':'application/json',apikey:SUPABASE_KEY};
+    if(data&&data.session)h.Authorization='Bearer '+data.session.access_token;
+    const res=await fetch(FN_URL,{method:'POST',headers:h,body:JSON.stringify(Object.assign({action},payload||{}))});
+    return await res.json();
+  }catch(e){return{error:(e&&e.message)||'Error de red'}}
+}
+
+async function refreshRole(){
+  const c=await ensureSb();role='visitor';bid=null;
+  const {data}=await c.auth.getSession();session=data&&data.session;
+  if(session){
+    const p=await c.from('profiles').select('role,biz,username').eq('id',session.user.id).maybeSingle();
+    if(p.data){role=p.data.role==='admin'?'admin':'biz';bid=p.data.biz||null}
+    else{await c.auth.signOut();session=null}
+  }
+}
+
+async function loadCatalog(){
+  const c=await ensureSb();if(!c)throw new Error('No cargó el SDK de Supabase.');
+  const [st,bz,pr]=await Promise.all([
+    c.from('settings').select('*').eq('id','main').maybeSingle(),
+    c.from('businesses').select('*').order('created_at'),
+    c.from('products').select('*').order('created_at')]);
+  for(const r of [st,bz,pr])if(r.error)throw r.error;
+  const s=st.data||{};
+  S={set:{name:'SMC Online Stores',comm:Number(s.comm==null?8:s.comm),cur:s.cur||'L'},
+     cats:Array.isArray(s.cats)&&s.cats.length?s.cats:['General'],
+     biz:(bz.data||[]).map(fromBiz),prods:(pr.data||[]).map(fromProd)};
+  S.cats=[...new Set([...S.cats,...S.prods.map(p=>p.cat||'General')])];
+  if(role==='admin'){
+    const p=await c.from('profiles').select('biz,username').eq('role','business');
+    if(!p.error)(p.data||[]).forEach(x=>{const b=S.biz.find(y=>y.id===x.biz);if(b)b.user=x.username});
+  }
+  SNAP=copy(S);
+}
+
+async function loadOrders(){
+  const c=await ensureSb();
+  if(!c||role==='visitor'){orders=[];return}
+  const r=await c.from('orders').select('*').order('ts',{ascending:false});
+  if(r.error)throw r.error;
+  orders=(r.data||[]).map(fromOrder);
+}
+
+function diff(cur,old,map){
+  const om=new Map((old||[]).map(x=>[x.id,JSON.stringify(map(x))])),cm=new Set(cur.map(x=>x.id));
+  return{up:cur.filter(x=>om.get(x.id)!==JSON.stringify(map(x))).map(map),del:[...om.keys()].filter(id=>!cm.has(id))};
+}
+const chunks=(a,n)=>{const o=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o};
+
+async function save(){
+  const c=await ensureSb();
+  if(!c){toast('Sin conexión con Supabase');render();return}
+  try{
+    if(role==='visitor')throw new Error('Inicia sesión para guardar cambios');
+    if(role==='admin'){
+      if(JSON.stringify([S.set.comm,S.set.cur,S.cats])!==JSON.stringify([SNAP.set.comm,SNAP.set.cur,SNAP.cats])){
+        const r=await c.from('settings').upsert({id:'main',name:'SMC Online Stores',comm:Number(S.set.comm)||0,cur:S.set.cur||'L',cats:S.cats});
+        if(r.error)throw r.error;
+      }
+      const b=diff(S.biz,SNAP.biz,toBiz);
+      for(const ch of chunks(b.up,100)){const r=await c.from('businesses').upsert(ch);if(r.error)throw r.error}
+      const p=diff(S.prods,SNAP.prods,toProd);
+      for(const ch of chunks(p.del,100)){const r=await c.from('products').delete().in('id',ch);if(r.error)throw r.error}
+      for(const ch of chunks(b.del,100)){const r=await c.from('businesses').delete().in('id',ch);if(r.error)throw r.error}
+      for(const ch of chunks(p.up,100)){const r=await c.from('products').upsert(ch);if(r.error)throw r.error}
+    }else{
+      const p=diff(S.prods,SNAP.prods,toProd);
+      for(const ch of chunks(p.del,100)){const r=await c.from('products').delete().in('id',ch);if(r.error)throw r.error}
+      for(const ch of chunks(p.up,100)){const r=await c.from('products').upsert(ch);if(r.error)throw r.error}
+    }
+    SNAP=copy(S);sbStatus='online';sbLastError='';
+  }catch(e){
+    sbStatus='error';sbLastError=(e&&e.message)||String(e);
+    toast('No se pudo guardar: '+sbLastError);
+    try{await loadCatalog()}catch(x){}
+  }
+  render();
+}
+
+async function login(){
+  const u=val('lu').trim(),pw=val('lw');
+  if(!u||!pw){lerr='Escribe tu usuario y contraseña';return render()}
+  const c=await ensureSb();
+  const {error}=await c.auth.signInWithPassword({email:mailOf(u),password:pw});
+  if(error){lerr='Usuario o contraseña incorrectos';return render()}
+  await refreshRole();
+  if(role==='visitor'){lerr='Esta cuenta no tiene acceso al panel';await c.auth.signOut()}
+  else{lerr='';menu=false;view=role==='admin'?'admin':'panel';atab='res'}
+  try{await loadCatalog();await loadOrders()}catch(e){}
+  render();
+}
+async function logout(){
+  const c=await ensureSb();await c.auth.signOut();
+  session=null;role='visitor';bid=null;orders=[];view='shop';menu=false;
+  try{await loadCatalog()}catch(e){}
+  render();
+}
+async function boot(){
+  const r=await fnCall('bootstrap',{token:val('bt'),password:val('bw')});
+  if(r.error){lerr=r.error;return render()}
+  needsSetup=false;lerr='';toast('Administrador creado ✓ Inicia sesión con el usuario admin');render();
+}
+
+const val=id=>($('#'+id)||{}).value||'';
+
+function nav(){
+  $('#cc').textContent=Object.values(cart.items).reduce((a,b)=>a+b,0);
+  const w=$('#who');w.style.display=role==='visitor'?'none':'';w.textContent=role==='admin'?'👤 Admin':'🏪 '+((S.biz.find(b=>b.id===bid)||{}).name||'Mi negocio');
+  $('#nav').innerHTML=`<button class="lnk ${view==='shop'&&fb==='all'?'on':''}" data-a="fb" data-v="all">Todos</button>`+S.biz.map(b=>`<button class="lnk ${view==='shop'&&fb===b.id?'on':''}" data-a="fb" data-v="${b.id}">${esc(b.emoji)} ${esc(b.name)}</button>`).join('');
+}
+const imgSrc=p=>{const u=(p&&p.img)||'';return u.startsWith('data:image/')||/^https?:\/\//.test(u)?u:''};
+const thumb=p=>imgSrc(p)?`<img src="${esc(imgSrc(p))}" alt="">`:'🛍️';
+function shrink(f,max,q){return new Promise((ok,no)=>{const r=new FileReader();r.onerror=()=>no(new Error('No se pudo leer la imagen'));r.onload=()=>{const im=new Image();im.onerror=()=>no(new Error('Imagen no válida'));im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?ok(b):no(new Error('No se pudo procesar la imagen')),'image/jpeg',q)};im.src=r.result};r.readAsDataURL(f)})}
+async function upImg(f,max=450,q=0.65){
+  const b=await shrink(f,max,q);
+  return await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(new Error('No se pudo leer la imagen'));r.readAsDataURL(b)});
+}
+const q2=x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"';
+async function exportCSV(){
+  const sc=role==='biz'?bid:null,ps=S.prods.filter(p=>!sc||p.biz===sc);
+  const H=['nombre','precio','categoria','descripcion','agotado','imagen'].concat(sc?[]:['negocio']);
+  const rows=[H.map(q2).join(',')].concat(ps.map(p=>{const b=S.biz.find(x=>x.id===p.biz)||{};const r=[p.name,p.price,p.cat||'General',p.desc,p.off?'si':'no',/^https?:\/\//.test(p.img||'')?p.img:''];if(!sc)r.push(b.name);return r.map(q2).join(',')}));
+  const blob=new Blob(['\ufeff'+rows.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='productos.csv';document.body.appendChild(a);a.click();a.remove();
+  toast('Archivo listo ✓');
+}
+function parseCSV(t){
+  t=t.replace(/^\ufeff/,'');const f=t.split(/\r?\n/)[0]||'';const d=(f.match(/;/g)||[]).length>(f.match(/,/g)||[]).length?';':',';
+  const rows=[];let r=[],c='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
+    else if(ch==='"')q=true;else if(ch===d){r.push(c);c=''}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(c);c='';if(r.some(x=>x.trim()))rows.push(r);r=[]}else c+=ch}
+  r.push(c);if(r.some(x=>x.trim()))rows.push(r);return rows;
+}
+async function importCSV(f){
+  const rows=parseCSV(await f.text());
+  const nm=x=>x.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  if(rows.length<2){toast('El archivo no tiene productos');return}
+  const H=rows[0].map(nm),ix=k=>H.indexOf(k);
+  if(ix('nombre')<0||ix('precio')<0){toast('Faltan las columnas nombre y precio');return}
+  const sc=role==='biz'?bid:null,def=sc||val('pb')||(S.biz[0]||{}).id;
+  let add=0,upd=0,skip=0;
+  for(const r of rows.slice(1)){
+    const g=k=>ix(k)<0?'':(r[ix(k)]||'').trim();
+    const name=g('nombre'),price=parseFloat(g('precio').replace(/[^0-9.,-]/g,'').replace(',','.'));
+    let biz=def;
+    if(!sc&&g('negocio')){const b=S.biz.find(x=>x.name.toLowerCase()===g('negocio').toLowerCase());if(!b){skip++;continue}biz=b.id}
+    if(!name||!(price>0)||!biz){skip++;continue}
+    const catVal=g('categoria')||'General';if(!S.cats.includes(catVal))S.cats.push(catVal);const o={biz,name,price,cat:catVal,desc:g('descripcion'),off:/^(si|sí|1|true|x)$/i.test(g('agotado'))};
+    const im=g('imagen');if(/^https?:\/\//.test(im)||im.startsWith('data:image/'))o.img=im;
+    const old=S.prods.find(p=>p.biz===biz&&p.name.toLowerCase()===name.toLowerCase());
+    if(old){Object.assign(old,o);upd++}else{S.prods.push(Object.assign({id:uid()},o));add++}
+  }
+  toast(add+' nuevos, '+upd+' actualizados'+(skip?', '+skip+' omitidos':''));
+  await save();
+}
+function pr(n){const[c,d]=Number(n||0).toFixed(2).split('.');const cf=Number(c).toLocaleString('en-US');return `<span class="pr"><small>${esc(S.set.cur||'L')}</small>${cf}<small>${d}</small></span>`}
+function shop(){
+  const bs=S.biz;
+  if(!bs.length)return '<div class="card">Aún no hay negocios registrados.'+(role==='admin'?' Ve a <b>Admin → Configuración</b> para cargar datos de ejemplo o a <b>Negocios</b> para crear el primero.':'')+'</div>';
+  const cb=bs.find(b=>b.id===fb);
+  const ps=S.prods.filter(p=>(fb==='all'||p.biz===fb)&&(fc==='all'||(p.cat||'General')===fc)&&p.name.toLowerCase().includes(q.toLowerCase())&&bs.some(b=>b.id===p.biz)&&(!mp||p.price<=mp));
+  if(sort==='lo')ps.sort((a,b)=>a.price-b.price);if(sort==='hi')ps.sort((a,b)=>b.price-a.price);
+  const cats=['all',...(S.cats||['General'])];const side='<aside><b>Negocios</b>'+[['all','Todos'],...bs.map(b=>[b.id,b.emoji+' '+b.name])].map(([id,l])=>`<button class="sl ${fb===id?'on':''}" data-a="fb" data-v="${id}">${esc(l)}</button>`).join('')+'<br><b>Categorías</b>'+cats.map(c=>`<button class="sl ${fc===c?'on':''}" data-a="fc" data-v="${esc(c)}">${c==='all'?'Todas':esc(c)}</button>`).join('')+`<br><b>Precio máximo (${esc(S.set.cur||'L')})</b><input type="number" data-a="mp" value="${mp||''}" placeholder="Sin límite"></aside>`;
+  let h=fb==='all'&&!q?`<div class="hero"><h2>Compra local en San Marcos</h2><p>Productos de los negocios de tu pueblo, pedidos directo por WhatsApp.</p></div>`:'';
+  if(cb)h+=`<div class="note"><b>${esc(cb.emoji)} ${esc(cb.name)}</b><br>${esc(cb.desc)}</div>`;
+  const vis=ps.slice(0,lim);
+  h+=`<div class="row" style="margin-bottom:10px"><span class="mu">Mostrando ${vis.length} de ${ps.length} producto${ps.length===1?'':'s'}</span><select data-a="sort" style="width:auto;margin:0"><option value="rel" ${sort==='rel'?'selected':''}>Ordenar: destacados</option><option value="lo" ${sort==='lo'?'selected':''}>Precio: menor a mayor</option><option value="hi" ${sort==='hi'?'selected':''}>Precio: mayor a menor</option></select></div>`;
+  h+=vis.length?'<div class="grid">'+vis.map(p=>{const b=bs.find(x=>x.id===p.biz);return `<div class="card pc"><div class="pc-open" data-a="openp" data-v="${p.id}"><div class="pe ${imgSrc(p)?'has':''}">${thumb(p)}</div><div class="pn">${esc(p.name)}</div></div><div class="mu"><span class="badge">${esc(p.cat||'General')}</span> · <button type="button" class="sl" style="display:inline;width:auto;padding:0;color:var(--ac)" data-a="fb" data-v="${b.id}">${esc(b.name)}</button></div>${pr(p.price)}<div class="mu">${esc(p.desc)}</div>${p.off?'<div class="mu">Agotado por ahora</div><button class="btn sec" disabled>No disponible</button>':'<div class="okt">✔ Entrega local</div><button class="btn" data-a="add" data-v="'+p.id+'">Agregar al carrito</button>'}</div>`}).join('')+'</div>':'<div class="card">No hay productos para mostrar.</div>';
+  if(ps.length>vis.length)h+=`<div style="text-align:center;margin-top:16px"><button type="button" class="btn sec" data-a="more">Cargar más productos (${ps.length-vis.length} restantes)</button></div>`;
+  return `<div class="lay">${side}<section>${h}</section></div>`;
+}
+function prodV(){
+  const p=S.prods.find(x=>x.id===pid);
+  if(!p){view='shop';return shop();}
+  const b=S.biz.find(x=>x.id===p.biz)||{name:'Negocio local',emoji:'🏪',id:''};
+  const src=imgSrc(p);
+  const rel=S.prods.filter(x=>x.biz===p.biz&&x.id!==p.id).slice(0,4);
+  const lb=plightbox&&src?`<div class="lb-bk" data-a="closelb">
+    <div class="lb-top">
+      <button type="button" class="btn sec sm" data-a="togglelbzoom">${pzoom?'🔍 Reducir':'🔍 Acercar más'}</button>
+      <button type="button" class="btn org sm" data-a="closelb">✕ Cerrar</button>
+    </div>
+    <div class="lb-box ${pzoom?'big':''}" data-a="togglelbzoom">
+      <img src="${esc(src)}" alt="${esc(p.name)}">
+    </div>
+  </div>`:'';
+  return `${lb}
+    <button type="button" class="btn sec sm pd-back" data-a="closep">← Volver al catálogo</button>
+    <div class="pd-wrap">
+      <div class="pd-stage ${src&&pzoom?'zoomed':''}" id="pdStage" ${src?'data-a="togglezoom"':''}>
+        ${src?`<button type="button" class="pd-fs-btn" data-a="openlb">⛶ Pantalla completa</button><img id="pdImg" src="${esc(src)}" alt="${esc(p.name)}"><span class="pd-hint">${pzoom?'Toca o sal para alejar':'Pasa el cursor o toca para hacer zoom'}</span>`:`<div class="pd-emoji">${esc(p.emoji||'🛍️')}</div>`}
+      </div>
+      <div class="pd-info">
+        <div class="mu">${esc(b.emoji)} Vendido por <button type="button" class="sl" style="display:inline;width:auto;padding:0;color:var(--ac)" data-a="fb" data-v="${esc(b.id)}">${esc(b.name)}</button></div>
+        <div style="margin-bottom:4px"><span class="badge">${esc(p.cat||'General')}</span></div>
+        <h2>${esc(p.name)}</h2>
+        ${pr(p.price)}
+        ${p.off?'<div class="err" style="font-weight:600">Agotado por ahora</div>':'<div class="okt">✔ Disponible · Entrega local en San Marcos</div>'}
+        <div class="pd-desc">${esc(p.desc||'Sin descripción adicional.')}</div>
+        ${p.off?'<button class="btn sec" disabled>No disponible</button>':`
+          <div class="pd-qty">
+            <label for="pdQty" style="margin:0">Cantidad:</label>
+            <select id="pdQty" data-a="pdqty">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<option value="${n}" ${pqty===n?'selected':''}>${n}</option>`).join('')}</select>
+          </div>
+          <div class="row" style="justify-content:flex-start">
+            <button type="button" class="btn" data-a="addqty" data-v="${esc(p.id)}">Agregar al carrito</button>
+            <button type="button" class="btn org" data-a="buynow" data-v="${esc(p.id)}">Comprar ahora</button>
+          </div>
+        `}
+      </div>
+    </div>
+    ${rel.length?`<h3 style="margin:18px 0 10px">Más productos de ${esc(b.name)}</h3><div class="grid">${rel.map(rp=>`<div class="card pc"><div class="pc-open" data-a="openp" data-v="${rp.id}"><div class="pe ${imgSrc(rp)?'has':''}">${thumb(rp)}</div><div class="pn">${esc(rp.name)}</div></div>${pr(rp.price)}</div>`).join('')}</div>`:''}`;
+}
+function cartV(){
+  if(done)return `<div class="card"><h3>¡Pedido listo!</h3><p>Toca el botón para enviarlo por WhatsApp a <b>${esc(done.bizName)}</b>. El negocio te confirmará el pedido y la entrega.</p><a class="btn" style="background:var(--ok);color:#fff" target="_blank" rel="noopener" href="${esc(done.link)}">Abrir WhatsApp</a> <button class="btn sec" data-a="ok">Seguir comprando</button></div>`;
+  const ids=Object.keys(cart.items);
+  if(!ids.length)return '<div class="card"><h3 style="margin-top:0">Tu carrito está vacío</h3><button class="btn" data-a="fb" data-v="all">Ver productos</button></div>';
+  const b=S.biz.find(x=>x.id===cart.biz);let tot=0,cnt=0;
+  const rows=ids.map(id=>{const p=S.prods.find(x=>x.id===id);if(!p)return '';const n=cart.items[id];tot+=p.price*n;cnt+=n;return `<div class="row" style="padding:10px 0;border-bottom:1px solid var(--bd)"><span style="display:flex;gap:10px;align-items:center"><span class="pe sm ${imgSrc(p)?'has':''}">${thumb(p)}</span><span>${esc(p.name)}<br>${pr(p.price)}</span></span><span><button class="btn sec sm" data-a="dec" data-v="${id}">−</button> ${n} <button class="btn sec sm" data-a="add" data-v="${id}">+</button></span></div>`}).join('');
+  return `<div class="cart2"><div class="card"><h3 style="margin-top:0">Carrito · ${esc(b?b.name:'')}</h3>${rows}<p class="row" style="margin-bottom:0"><span></span><span>Subtotal (${cnt} producto${cnt===1?'':'s'}): <b class="price">${m(tot)}</b></span></p></div>
+  <div class="card"><div>Subtotal: <b class="price" style="font-size:18px">${m(tot)}</b></div><br><label>Tu nombre</label><input id="cn"><label>Tu teléfono</label><input id="cp" inputmode="tel"><label>Dirección o indicaciones de entrega</label><textarea id="cd" rows="2"></textarea>
+  <button class="btn org" style="width:100%" data-a="order">Tramitar pedido por WhatsApp</button><br><br><button class="btn red sm" data-a="clear">Vaciar carrito</button></div></div>`;
+}
+async function order(){
+  const b=S.biz.find(x=>x.id===cart.biz);if(!b)return;
+  const name=val('cn').trim(),phone=val('cp').trim(),note=val('cd').trim();
+  if(!name||!phone){toast('Escribe tu nombre y teléfono');return}
+  const items=Object.entries(cart.items).map(([id,n])=>{const p=S.prods.find(x=>x.id===id);return p&&{id,name:p.name,price:p.price,n}}).filter(Boolean);
+  const total=items.reduce((a,i)=>a+i.price*i.n,0);
+  const o={id:uid(),biz:b.id,bizName:b.name,items,total,comm:+(total*S.set.comm/100).toFixed(2),status:'nuevo',ts:Date.now()};
+  const client = await ensureSb();
+  try{
+    if(!client)throw new Error('Sin conexión');
+    const {error}=await client.from('orders').insert({id:o.id,biz:b.id,items:items.map(i=>({id:i.id,n:i.n})),ts:Date.now(),status:'nuevo'});
+    if(error)throw error;
+  }catch(e){toast('No se pudo registrar el pedido ('+((e&&e.message)||e)+'). Igual puedes enviarlo por WhatsApp.')}
+  const msg=`Hola ${b.name}, quiero hacer un pedido:\n`+items.map(i=>`• ${i.n} x ${i.name} (${m(i.price*i.n)})`).join('\n')+`\nTotal: ${m(total)}\nNombre: ${name}\nTel: ${phone}\n${note?'Entrega: '+note:''}\n(Pedido #${o.id} vía SMC Online Stores)`;
+  done={bizName:b.name,link:'https://wa.me/'+b.phone.replace(/\D/g,'')+'?text='+encodeURIComponent(msg)};
+  cart={biz:null,items:{}};render();
+}
+function adminV(){
+  const sc=role==='biz'?bid:null;const T=sc?[['res','Resumen'],['prod','Productos'],['ped','Pedidos']]:[['res','🏠 Inicio'],['biz','🏪 Negocios'],['usr','👥 Usuarios'],['prod','📦 Productos'],['ped','🧾 Pedidos'],['aj','⚙️ Configuración']];const OR=orders.filter(o=>!sc||o.biz===sc),SB=S.biz.filter(b=>!sc||b.id===sc),SP=S.prods.filter(p=>!sc||p.biz===sc);
+  let h=(sc?'<h3 style="margin:0 0 8px">🏪 Panel de '+esc((S.biz.find(b=>b.id===sc)||{}).name)+'</h3>':'<h3 style="margin:0 0 8px">⚙️ Módulo de administrador</h3>')+'<div class="chips">'+T.map(([k,l])=>`<button class="tab ${atab===k?'on':''}" data-a="atab" data-v="${k}">${l}</button>`).join('')+'</div>';
+  if(sbStatus==='online')h+='<div class="note" style="border-left-color:var(--ok)">🟢 Conectado a Supabase <button class="btn sec sm" style="margin-left:8px" data-a="sync">Sincronizar ahora</button></div>';
+  else if(sbStatus==='connecting')h+='<div class="note">⏳ Conectando con Supabase…</div>';
+  else h+=`<div class="note" style="border-left-color:#dc2626">⚠️ Sin sincronizar con Supabase${sbLastError?' ('+esc(sbLastError)+')':''} <button class="btn sec sm" style="margin-left:8px" data-a="sync">Reintentar</button></div>`;
+  if(atab==='res'){
+    if(!sc)h+='<div class="grid" style="margin-bottom:12px">'+[['biz','🏪','Negocios',S.biz.length],['usr','👥','Usuarios',S.biz.filter(b=>b.user).length],['prod','📦','Productos',S.prods.length],['ped','🧾','Pedidos',orders.length],['aj','⚙️','Configuración','']].map(([k,i,t,n])=>`<button class="card qk" data-a="atab" data-v="${k}"><span style="font-size:26px">${i}</span><br><b>${t}</b><div class="mu">${n}</div></button>`).join('')+'</div>';
+    const L=OR.filter(o=>o.status!=='cancelado'),v=L.reduce((a,o)=>a+o.total,0),c=L.reduce((a,o)=>a+o.comm,0);
+    h+=`<div class="row" style="align-items:stretch"><div class="card stat">Ventas<b>${m(v)}</b></div><div class="card stat">${sc?'Comisión SMC':'Tu comisión'} (${S.set.comm}%)<b>${m(c)}</b></div><div class="card stat">Pedidos<b>${L.length}</b></div></div>`;
+    h+='<h3>Por negocio</h3><div class="card wrap"><table><tr><th>Negocio</th><th>Pedidos</th><th>Ventas</th><th>Comisión</th><th>Le toca al negocio</th></tr>'+SB.map(b=>{const x=L.filter(o=>o.biz===b.id),t=x.reduce((a,o)=>a+o.total,0),cm=x.reduce((a,o)=>a+o.comm,0);return `<tr><td>${esc(b.name)}</td><td>${x.length}</td><td>${m(t)}</td><td>${m(cm)}</td><td>${m(t-cm)}</td></tr>`}).join('')+'</table></div>';
+  }
+  if(atab==='biz'){
+    const e=ed&&ed.t==='biz'?S.biz.find(b=>b.id===ed.id)||{}:{};
+    h+=`<div class="card"><b>${e.id?'Editar':'Nuevo'} negocio</b><br><label>Nombre</label><input id="bn" value="${esc(e.name)}"><label>Emoji</label><input id="be" value="${esc(e.emoji||'🏪')}"><label>Descripción</label><input id="bd" value="${esc(e.desc)}"><label>WhatsApp (con código de país, ej. 50499999999)</label><input id="bp" inputmode="tel" value="${esc(e.phone)}"><button class="btn" data-a="sbiz" data-v="${esc(e.id||'')}">Guardar</button> ${e.id?'<button class="btn sec" data-a="cancel">Cancelar</button>':''}</div><br>`;
+    h+=S.biz.map(b=>`<div class="card row" style="margin-bottom:8px"><span>${esc(b.emoji)} <b>${esc(b.name)}</b><br><span class="mu">${esc(b.phone)} · ${b.user?'🔑 usuario: '+esc(b.user):'⚠️ sin acceso'} · ${S.prods.filter(p=>p.biz===b.id).length} productos</span></span><span><button class="btn sec sm" data-a="uacc" data-v="${b.id}">Acceso</button> <button class="btn sec sm" data-a="ebiz" data-v="${b.id}">Editar</button> <button class="btn red sm" data-a="dbiz" data-v="${b.id}">Borrar</button></span></div>`).join('');
+  }
+  if(atab==='usr'){
+    if(!S.biz.length)return h+'<div class="card">Primero crea un negocio en la pestaña Negocios.</div>';
+    const e=S.biz.find(b=>b.id===(ed&&ed.t==='usr'?ed.id:S.biz[0].id))||S.biz[0];
+    h+=`<div class="card"><b>Crear o editar el usuario de un negocio</b><br><label>Negocio</label><select id="ub" data-a="usel">${S.biz.map(b=>`<option value="${b.id}" ${b.id===e.id?'selected':''}>${esc(b.name)}</option>`).join('')}</select><label>Usuario (sin espacios)</label><input id="uu" autocapitalize="none" value="${esc(e.user)}"><label>Contraseña (mínimo 6${e.user?'; vacío = no cambiar':''})</label><input id="up" type="password" autocomplete="new-password"><button class="btn" data-a="suser">Guardar usuario</button></div><br>`;
+    h+='<div class="card wrap"><table><tr><th>Negocio</th><th>Usuario</th><th>Acceso</th><th></th></tr>'+S.biz.map(b=>`<tr><td>${esc(b.name)}</td><td>${esc(b.user||'—')}</td><td>${b.user?'✅ activo':'⚠️ sin acceso'}</td><td><button class="btn sec sm" data-a="uacc" data-v="${b.id}">Editar</button> ${b.user?`<button class="btn red sm" data-a="urev" data-v="${b.id}">Quitar acceso</button>`:''}</td></tr>`).join('')+'</table></div>';
+  }
+  if(atab==='prod'){
+    if(!S.biz.length)return h+'<div class="card">Primero crea un negocio.</div>';
+    const e=ed&&ed.t==='prod'?S.prods.find(p=>p.id===ed.id)||{}:{};
+    h+=`<div class="card"><b>${e.id?'Editar':'Nuevo'} producto</b><br><label>Negocio</label><select id="pb">${SB.map(b=>`<option value="${b.id}" ${b.id===(e.biz||fb)?'selected':''}>${esc(b.name)}</option>`).join('')}</select><label>Nombre</label><input id="pn" value="${esc(e.name)}"><label>Precio (${esc(S.set.cur||'L')})</label><input id="pp" type="number" step="0.01" value="${esc(e.price)}"><label>Categoría</label><div class="row" style="gap:6px;margin-bottom:6px"><select id="pcat" style="flex:1;margin:0">${(S.cats||['General']).map(c=>`<option value="${esc(c)}" ${(e.cat||'General')===c?'selected':''}>${esc(c)}</option>`).join('')}</select><button type="button" class="btn sec sm" data-a="addcat">+ Categoría</button></div><label>Descripción</label><input id="pd" value="${esc(e.desc)}"><label>Imagen (opcional)</label>${imgSrc(e)?`<label style="display:block"><input type="checkbox" id="pix" style="width:auto;margin:0 6px 0 0">Quitar imagen actual</label>`:''}<input id="pi" type="file" accept="image/*"><div id="aiSlot">${renderAiStudio(imgSrc(e))}</div><button class="btn" data-a="sprod" data-v="${esc(e.id||'')}">Guardar</button> ${e.id?'<button class="btn sec" data-a="cancel">Cancelar</button>':''}</div><br>`;
+    h+=`<div class="card row" style="margin-bottom:10px"><span><b>Importar / exportar</b><br><span class="mu">Archivo CSV (se abre en Excel). Columnas: nombre, precio, categoria, descripcion, agotado, imagen${sc?'':', negocio'}.</span></span><span><button class="btn sec sm" data-a="exp">Exportar</button> <label class="btn sec sm" style="display:inline-block;cursor:pointer">Importar<input type="file" id="imf" data-a="imp" accept=".csv,text/csv,text/plain" style="display:none"></label></span></div>`;
+    const visSP=SP.slice(0,alim);
+    h+=`<div class="mu" style="margin-bottom:8px">Mostrando ${visSP.length} de ${SP.length} productos</div>`;
+    h+=visSP.map(p=>{const b=S.biz.find(x=>x.id===p.biz);return `<div class="card row" style="margin-bottom:8px"><span>${imgSrc(p)?`<img src="${esc(imgSrc(p))}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:6px;vertical-align:middle">`:'🛍️'} <b>${esc(p.name)}</b> · ${m(p.price)}<br><span class="mu"><span class="badge">${esc(p.cat||'General')}</span> · ${esc(b?b.name:'—')}${p.off?' · agotado':''}</span></span><span>${imgSrc(p)?`<button class="btn sec sm" data-a="dlprodimg" data-v="${p.id}" title="Descargar imagen">⬇ Foto</button> `:''}<button class="btn sec sm" data-a="toff" data-v="${p.id}">${p.off?'Disponible':'Agotado'}</button> <button class="btn sec sm" data-a="eprod" data-v="${p.id}">Editar</button> <button class="btn red sm" data-a="dprod" data-v="${p.id}">Borrar</button></span></div>`}).join('');
+    if(SP.length>visSP.length)h+=`<div style="text-align:center;margin-top:10px"><button type="button" class="btn sec" data-a="amore">Cargar más (${SP.length-visSP.length} restantes)</button></div>`;
+  }
+  if(atab==='ped'){
+    h+=OR.length?[...OR].sort((a,b)=>b.ts-a.ts).map(o=>`<div class="card" style="margin-bottom:8px"><div class="row"><b>${esc(o.bizName)}</b><span class="badge">${esc(o.status)}</span></div><div class="mu">${new Date(o.ts).toLocaleString('es')} · #${esc(o.id)}</div>${o.items.map(i=>`<div>${esc(i.n)} × ${esc(i.name)}</div>`).join('')}<div>Total <b>${m(o.total)}</b> · comisión ${m(o.comm)}</div><select data-a="st" data-v="${o.id}">${['nuevo','entregado','cancelado'].map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select></div>`).join(''):'<div class="card">Aún no hay pedidos.</div>';
+  }
+  if(atab==='aj'){
+    h+=`<div class="card"><label>Tu comisión (%)</label><input id="sc" type="number" step="0.5" value="${esc(S.set.comm)}"><label>Símbolo de moneda (Honduras: L)</label><input id="sm" value="${esc(S.set.cur||'L')}"><label>Cambiar mi contraseña (mínimo 8; vacío = no cambiar)</label><input id="sa" type="password" autocomplete="new-password"><button class="btn" data-a="sset">Guardar ajustes</button></div><br><div class="card"><b>Datos de ejemplo</b><p class="mu">Agrega 2 negocios de muestra (usuarios espiga y marys). Asígnales contraseña en Negocios → Editar para probar su acceso. Luego bórralos.</p><button class="btn sec" data-a="demo">Cargar ejemplo</button></div>`;
+  }
+  return h;
+}
+function render(soft){
+  document.title='SMC Online Stores';if((view==='admin'&&role!=='admin')||(view==='panel'&&role!=='biz'))view='shop';nav();$('#dr').innerHTML=drawer();
+  const a=$('#app'),fo=document.activeElement&&document.activeElement.id;
+  if(fo==='q')return;const ae=document.activeElement;if(soft&&view!=='shop'&&view!=='cart'&&ae&&a.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return;
+  a.innerHTML=view==='shop'?shop():view==='prod'?prodV():view==='cart'?cartV():adminV();
+}
+document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;lim=24;view='shop';done=null;$('#app').innerHTML=shop();nav()}});
+document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.a==='imp'){const f=t.files[0];t.value='';if(f)await importCSV(f);return}if(t.dataset.a==='usel'){ed={t:'usr',id:t.value};return render()}if(t.dataset.a==='pdqty'){pqty=Math.max(1,parseInt(t.value,10)||1);return}if(t.dataset.a==='sort'){sort=t.value;return render()}if(t.dataset.a==='mp'){mp=parseFloat(t.value)||0;return render()}if(t.dataset.a==='st'){const o=orders.find(x=>x.id===t.dataset.v);if(!o)return;o.status=t.value;lsSet('msm_o',orders);const client=await ensureSb();try{if(client){const {error}=await client.from('orders').update({status:t.value}).eq('id',o.id);if(error)throw error;sbStatus='online';sbLastError=''}}catch(x){sbStatus='error';sbLastError=(x&&x.message)?x.message:String(x);toast('Error Supabase: '+sbLastError)}render()}
+  else if(t.dataset.a==='aislider'){
+    const curPr=(ed&&ed.t==='prod')?S.prods.find(x=>x.id===ed.id):null;
+    const base=aiDraft.src||(curPr?imgSrc(curPr):'');
+    aiDraft.opts.tol=Number(t.value)||38;
+    if(base){
+      aiDraft.src=base;
+      aiDraft.enhanced=removeBgFast(base,aiDraft.opts);
+    }
+    syncAiSlot();
+    return;
+  }
+  else if(t.id==='pi'&&t.files&&t.files[0]){
+    try{
+      const dataUrl=await upImg(t.files[0], 600, 0.82);
+      resetAiDraft(dataUrl);
+      aiDraft.enhanced=removeBgFast(dataUrl, aiDraft.opts);
+      syncAiSlot();
+      toast('Fondo borrado ✓');
+    }catch(err){
+      toast(err.message||'No se pudo leer la imagen');
+      syncAiSlot();
+    }
+  }
+});
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-a]');if(!t||t.tagName==='SELECT'||t.tagName==='INPUT')return;
+  const a=t.dataset.a,v=t.dataset.v;
+  if(a==='view'){view=v;done=null}
+  else if(a==='sync'){toast('Sincronizando…');try{await loadCatalog();await loadOrders();sbStatus='online';sbLastError=''}catch(e){sbStatus='error';sbLastError=(e&&e.message)||String(e)}render();return}
+  else if(a==='menu')menu=!menu;else if(a==='login')return login();else if(a==='boot')return boot();else if(a==='logout')return logout();else if(a==='panel'){view=role==='admin'?'admin':'panel';menu=false}
+  else if(a==='fb'){fb=v;lim=24;view='shop';pid=null;pzoom=false;plightbox=false;done=null}
+  else if(a==='fc'){fc=v;lim=24;view='shop';pid=null;pzoom=false;plightbox=false;done=null}
+  else if(a==='more'){lim+=24}
+  else if(a==='amore'){alim+=30}
+  else if(a==='openp'){pid=v;pqty=1;pzoom=false;plightbox=false;view='prod';window.scrollTo({top:0,behavior:'smooth'})}
+  else if(a==='closep'){view='shop';pid=null;pzoom=false;plightbox=false}
+  else if(a==='togglezoom'){pzoom=!pzoom}
+  else if(a==='openlb'){e.stopPropagation();plightbox=true;pzoom=false}
+  else if(a==='closelb'){if(e.target===t||t.tagName==='BUTTON'){plightbox=false;pzoom=false}}
+  else if(a==='togglelbzoom'){e.stopPropagation();pzoom=!pzoom}
+  else if(a==='addqty'||a==='buynow'){
+    const p=S.prods.find(x=>x.id===v);if(!p)return;
+    if(cart.biz&&cart.biz!==p.biz&&Object.keys(cart.items).length){toast('Tu carrito es de otro negocio. Vacíalo primero.');return}
+    cart.biz=p.biz;cart.items[v]=(cart.items[v]||0)+(pqty||1);
+    if(a==='buynow'){view='cart';done=null;}else{toast('Agregado ('+(pqty||1)+') ✓');}
+  }
+  else if(a==='add'){const p=S.prods.find(x=>x.id===v);if(!p)return;
+    if(cart.biz&&cart.biz!==p.biz&&Object.keys(cart.items).length){toast('Tu carrito es de otro negocio. Vacíalo primero.');return}
+    cart.biz=p.biz;cart.items[v]=(cart.items[v]||0)+1;toast('Agregado ✓')}
+  else if(a==='dec'){cart.items[v]--;if(cart.items[v]<=0)delete cart.items[v];if(!Object.keys(cart.items).length)cart.biz=null}
+  else if(a==='clear')cart={biz:null,items:{}};
+  else if(a==='order')return order();
+  else if(a==='ok'){done=null;view='shop'}
+  else if(a==='atab'){atab=v;ed=null;resetAiDraft('')}
+  else if(a==='cancel'){ed=null;resetAiDraft('');}
+  else if(a==='ebiz')ed={t:'biz',id:v};
+  else if(a==='eprod'){ed={t:'prod',id:v};const pr0=S.prods.find(x=>x.id===v);resetAiDraft(pr0?imgSrc(pr0):'');}
+  else if(a==='sbiz'){const old=S.biz.find(x=>x.id===v)||{};const o={id:v||uid(),name:val('bn').trim(),emoji:val('be')||'🏪',desc:val('bd').trim(),phone:val('bp').trim(),user:old.user};
+    if(!o.name||!o.phone){toast('Falta nombre o WhatsApp');return}
+    const i=S.biz.findIndex(b=>b.id===o.id);i<0?S.biz.push(o):S.biz[i]=o;
+    if(i<0){atab='usr';ed={t:'usr',id:o.id};toast('Negocio creado. Ahora crea su usuario ✓')}else{ed=null;toast('Negocio guardado ✓')}
+    return save()}
+  else if(a==='uacc'){atab='usr';ed={t:'usr',id:v}}
+  else if(a==='urev'){if(!confirm('¿Quitar el acceso de este negocio?'))return;const r=await fnCall('delete_user',{biz:v});toast(r.error||'Acceso eliminado');try{await loadCatalog()}catch(e){}}
+  else if(a==='suser'){const b=S.biz.find(x=>x.id===val('ub'));if(!b)return;const u=val('uu').trim().toLowerCase().replace(/\s+/g,''),pw=val('up');
+    if(!u){toast('Escribe un usuario');return}
+    if(!b.user&&!pw){toast('Escribe una contraseña');return}
+    const r=await fnCall('save_user',{biz:b.id,username:u,password:pw});
+    if(r.error){toast(r.error);return}
+    toast(r.created?'Usuario creado ✓':'Usuario actualizado ✓');
+    try{await loadCatalog()}catch(e){}
+    ed={t:'usr',id:b.id}}
+  else if(a==='dbiz'){S.biz=S.biz.filter(b=>b.id!==v);S.prods=S.prods.filter(p=>p.biz!==v);return save()}
+  else if(a==='addcat'){const nc=(prompt('Nombre de la nueva categoría:')||'').trim();if(!nc)return;if(!Array.isArray(S.cats))S.cats=['General'];if(!S.cats.includes(nc))S.cats.push(nc);save().then(()=>{const sel=$('#pcat');if(sel)sel.value=nc;toast('Categoría agregada ✓')});return}
+  else if(a==='sprod'){const chosenCat=val('pcat')||'General';if(!Array.isArray(S.cats))S.cats=['General'];if(!S.cats.includes(chosenCat))S.cats.push(chosenCat);const o={id:v||uid(),biz:role==='biz'?bid:val('pb'),name:val('pn').trim(),price:parseFloat(val('pp'))||0,cat:chosenCat,desc:val('pd').trim()};
+    if(!o.name||o.price<=0){toast('Falta nombre o precio');return}
+    const i=S.prods.findIndex(p=>p.id===o.id);if(i>=0){o.off=S.prods[i].off;o.img=S.prods[i].img}
+    if($('#pix')&&$('#pix').checked)delete o.img;
+    if(aiDraft.enhanced){
+      o.img=aiDraft.enhanced;
+    }else{
+      const fi=$('#pi')&&$('#pi').files[0];
+      if(fi){try{o.img=await upImg(fi)}catch(err){toast(err.message||'No se pudo subir la imagen');return}}
+    }
+    resetAiDraft('');
+    i<0?S.prods.push(o):S.prods[i]=o;ed=null;toast('Producto guardado ✓');return save()}
+  else if(a==='aiopt'){
+    const k=t.dataset.k;
+    if(k) aiDraft.opts[k]=t.checked;
+    const curPr=(ed&&ed.t==='prod')?S.prods.find(x=>x.id===ed.id):null;
+    const base=aiDraft.src||(curPr?imgSrc(curPr):'');
+    if(base&&aiDraft.opts.rmBg){
+      aiDraft.src=base;
+      aiDraft.enhanced=removeBgFast(base,aiDraft.opts);
+    }
+    syncAiSlot();
+    return;
+  }
+  else if(a==='aigen'){
+    const curPr=(ed&&ed.t==='prod')?S.prods.find(x=>x.id===ed.id):null;
+    const base=aiDraft.src||(curPr?imgSrc(curPr):'');
+    if(!base){toast('Sube una imagen primero');return}
+    aiDraft.src=base;
+    aiDraft.enhanced=removeBgFast(base,aiDraft.opts);
+    syncAiSlot();
+    toast('Fondo borrado ✓');
+    return;
+  }
+  else if(a==='aiclear'){
+    const curPr=(ed&&ed.t==='prod')?S.prods.find(x=>x.id===ed.id):null;
+    resetAiDraft(curPr?imgSrc(curPr):'');
+    syncAiSlot();
+    return;
+  }
+  else if(a==='aidownload'){
+    const curPr=(ed&&ed.t==='prod')?S.prods.find(x=>x.id===ed.id):null;
+    const base=aiDraft.src||(curPr?imgSrc(curPr):'');
+    const targetSrc=(v==='edit'&&aiDraft.enhanced)?aiDraft.enhanced:base;
+    if(!targetSrc){toast('No hay imagen para descargar');return;}
+    const rawName=(val('pn')||(curPr&&curPr.name)||'producto').trim().toLowerCase().replace(/[^a-z0-9áéíóúñ_-]+/gi,'_');
+    const ext=(v==='edit'&&!aiDraft.opts.whiteBg)?'.png':'.jpg';
+    await downloadProductImage(targetSrc, rawName+(v==='edit'?'_sin_fondo':'')+ext);
+    return;
+  }
+  else if(a==='dlprodimg'){
+    const p=S.prods.find(x=>x.id===v);
+    const src=p?imgSrc(p):'';
+    if(!src){toast('Este producto no tiene imagen');return;}
+    const rawName=(p.name||'producto').trim().toLowerCase().replace(/[^a-z0-9áéíóúñ_-]+/gi,'_');
+    await downloadProductImage(src, rawName+'.jpg');
+    return;
+  }
+  else if(a==='exp')return exportCSV();
+  else if(a==='dprod'){S.prods=S.prods.filter(p=>p.id!==v||(role==='biz'&&p.biz!==bid));return save()}
+  else if(a==='toff'){const p=S.prods.find(x=>x.id===v);if(p)p.off=!p.off;return save()}
+  else if(a==='sset'){const np=val('sa').trim();S.set=Object.assign({},S.set,{name:'SMC Online Stores',comm:parseFloat(val('sc'))||0,cur:val('sm').trim()||'L'});if(np){if(np.length<8){toast('La contraseña debe tener al menos 8 caracteres');return}const c0=await ensureSb();const {error:pe}=await c0.auth.updateUser({password:np});if(pe){toast(pe.message);return}}toast('Guardado ✓');return save()}
+  else if(a==='demo'){
+    for(const sb0 of SEED_BIZ){if(!S.biz.some(x=>x.id===sb0.id||x.name===sb0.name)){const nb=JSON.parse(JSON.stringify(sb0));delete nb.user;S.biz.push(nb)}}
+    for(const sp0 of SEED_PRODS){if(!S.prods.some(x=>x.id===sp0.id))S.prods.push(JSON.parse(JSON.stringify(sp0)));}
+    toast('5 negocios y 400 productos cargados ✓');
+    return save()}
+  render();
+});
+
+let aiDraft = {
+  src: '',
+  enhanced: '',
+  opts: {
+    rmBg: true,
+    whiteBg: false,
+    tol: 38
+  }
+};
+
+function resetAiDraft(imgUrl){
+  aiDraft = {
+    src: imgUrl || '',
+    enhanced: '',
+    opts: {
+      rmBg: true,
+      whiteBg: false,
+      tol: 38
+    }
+  };
+}
+
+function removeBgFast(srcUrl, opts){
+  if(!srcUrl) return '';
+  const cfg = opts || aiDraft.opts;
+  const im = new Image();
+  if(/^https?:\/\//.test(srcUrl)) im.crossOrigin = 'anonymous';
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  const drawToCanvas = (imgEl)=>{
+    const maxDim = 600;
+    const sc = Math.min(1, maxDim / Math.max(imgEl.width || 1, imgEl.height || 1));
+    const w = Math.max(1, Math.round((imgEl.width || 400) * sc));
+    const h = Math.max(1, Math.round((imgEl.height || 400) * sc));
+    c.width = w; c.height = h;
+    ctx.drawImage(imgEl, 0, 0, w, h);
+
+    if(cfg.rmBg !== false){
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+
+      const corners = [
+        [0, 0], [w-1, 0], [0, h-1], [w-1, h-1],
+        [Math.floor(w/2), 0], [Math.floor(w/2), h-1], [0, Math.floor(h/2)], [w-1, Math.floor(h/2)]
+      ];
+      let br = 0, bg = 0, bb = 0, cn = 0;
+      for(const [cx, cy] of corners){
+        const idx = (cy * w + cx) * 4;
+        if(d[idx+3] > 20){
+          br += d[idx]; bg += d[idx+1]; bb += d[idx+2]; cn++;
+        }
+      }
+      if(cn > 0){
+        br /= cn; bg /= cn; bb /= cn;
+        const tol = Number(cfg.tol) || 38;
+        const soft = tol * 1.35;
+        const visited = new Uint8Array(w * h);
+        const queue = new Int32Array(w * h);
+        let head = 0, tail = 0;
+
+        const colorDist = (pIdx)=>{
+          const i = pIdx * 4;
+          return Math.hypot(d[i] - br, d[i+1] - bg, d[i+2] - bb);
+        };
+
+        const tryPush = (x, y)=>{
+          if(x < 0 || y < 0 || x >= w || y >= h) return;
+          const p = y * w + x;
+          if(visited[p]) return;
+          if(colorDist(p) <= soft){
+            visited[p] = 1;
+            queue[tail++] = p;
+          }
+        };
+
+        for(let x = 0; x < w; x++){ tryPush(x, 0); tryPush(x, h-1); }
+        for(let y = 0; y < h; y++){ tryPush(0, y); tryPush(w-1, y); }
+
+        while(head < tail){
+          const p = queue[head++];
+          const dist = colorDist(p);
+          const i = p * 4;
+          if(dist <= tol){
+            d[i+3] = 0;
+          }else{
+            const alpha = Math.max(0, Math.min(1, (soft - dist) / Math.max(1, soft - tol)));
+            d[i+3] = Math.round(d[i+3] * alpha);
+          }
+          const x = p % w, y = (p - x) / w;
+          if(dist <= soft){
+            tryPush(x+1, y);
+            tryPush(x-1, y);
+            tryPush(x, y+1);
+            tryPush(x, y-1);
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+      }
+    }
+
+    if(cfg.whiteBg){
+      const out = document.createElement('canvas');
+      out.width = w; out.height = h;
+      const octx = out.getContext('2d');
+      octx.fillStyle = '#ffffff';
+      octx.fillRect(0, 0, w, h);
+      octx.drawImage(c, 0, 0);
+      return out.toDataURL('image/jpeg', 0.85);
+    }
+    return c.toDataURL('image/png');
+  };
+
+  im.src = srcUrl;
+  if(im.complete && im.naturalWidth > 0){
+    return drawToCanvas(im);
+  }
+  return srcUrl;
+}
+
+async function downloadProductImage(srcUrl, filename){
+  try{
+    let href = srcUrl;
+    let revoke = false;
+    if(/^https?:\/\//.test(srcUrl)){
+      const res = await fetch(srcUrl);
+      const blob = await res.blob();
+      href = URL.createObjectURL(blob);
+      revoke = true;
+    }
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = filename || 'producto.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    if(revoke) setTimeout(()=>URL.revokeObjectURL(href), 2000);
+    toast('Imagen descargada ✓');
+  }catch(err){
+    window.open(srcUrl, '_blank', 'noopener');
+    toast('Abierta en nueva pestaña para guardar');
+  }
+}
+
+function syncAiSlot(){
+  const slot = $('#aiSlot');
+  if(!slot) return;
+  const curPr = (ed && ed.t === 'prod') ? S.prods.find(x => x.id === ed.id) : null;
+  slot.innerHTML = renderAiStudio(curPr ? imgSrc(curPr) : '');
+}
+
+function renderAiStudio(currentImg){
+  const baseSrc = aiDraft.src || currentImg || '';
+  const o = aiDraft.opts;
+  const outSrc = aiDraft.enhanced || '';
+
+  const controls = `
+    <div class="ai-opts">
+      <label class="ai-chk"><input type="checkbox" data-a="aiopt" data-k="rmBg" ${o.rmBg?'checked':''}>Borrar fondo</label>
+      <label class="ai-chk"><input type="checkbox" data-a="aiopt" data-k="whiteBg" ${o.whiteBg?'checked':''}>Fondo blanco</label>
+      <label class="ai-sl"><span>Tolerancia</span><input type="range" min="10" max="90" step="2" data-a="aislider" value="${o.tol}"><span>${o.tol}</span></label>
+    </div>`;
+
+  if(!baseSrc){
+    return `<div class="ai-box" id="aiBox">
+      <div class="row"><b>✂️ Borrar fondo</b><span class="mu">Sube una imagen arriba</span></div>
+      ${controls}
+    </div>`;
+  }
+
+  return `<div class="ai-box" id="aiBox">
+    <div class="row"><b>✂️ Borrar fondo</b><span class="mu">${outSrc?'Listo':'Pulsa Borrar fondo'}</span></div>
+    ${controls}
+    <div class="row" style="justify-content:flex-start">
+      <button type="button" class="btn org sm" data-a="aigen">✂️ Borrar fondo</button>
+      <button type="button" class="btn sec sm" data-a="aidownload" data-v="orig">⬇ Original</button>
+      ${outSrc?`<button type="button" class="btn sec sm" data-a="aidownload" data-v="edit">⬇ Descargar sin fondo</button>`:''}
+      ${outSrc?`<button type="button" class="btn sec sm" data-a="aiclear">Restablecer</button>`:''}
+    </div>
+    <div class="ai-grid">
+      <div class="ai-pane"><small>Original</small><img src="${esc(baseSrc)}" alt="Original"></div>
+      <div class="ai-pane"><small>Sin fondo</small>${outSrc?`<img src="${esc(outSrc)}" alt="Sin fondo">`:`<div class="mu" style="padding:62px 8px">Pulsa <b>Borrar fondo</b></div>`}</div>
+    </div>
+  </div>`;
+}
+
+window.addEventListener('unhandledrejection',e=>toast('Error: '+((e.reason&&e.reason.message)||e.reason)));
+document.addEventListener('mousemove',e=>{
+  const st=e.target.closest&&e.target.closest('#pdStage');
+  if(!st)return;
+  const img=$('#pdImg');
+  if(!img)return;
+  const r=st.getBoundingClientRect();
+  const x=Math.max(0,Math.min(100,((e.clientX-r.left)/r.width)*100));
+  const y=Math.max(0,Math.min(100,((e.clientY-r.top)/r.height)*100));
+  img.style.transformOrigin=x+'% '+y+'%';
+  if(!st.classList.contains('zoomed')&&window.matchMedia('(hover:hover)').matches){
+    st.classList.add('zoomed');
+  }
+});
+document.addEventListener('mouseout',e=>{
+  const st=e.target.closest&&e.target.closest('#pdStage');
+  if(!st||pzoom)return;
+  if(!st.contains(e.relatedTarget)){
+    st.classList.remove('zoomed');
+    const img=$('#pdImg');
+    if(img)img.style.transformOrigin='50% 50%';
+  }
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&(plightbox||pzoom)){plightbox=false;pzoom=false;render();return;}
+  if(e.key==='Enter'&&(e.target.id==='lu'||e.target.id==='lw'))login();
+});
+function drawer(){
+  if(!menu)return '';
+  const er=lerr?`<div class="err">${esc(lerr)}</div>`:'';
+  let h='<div class="bk" data-a="menu"></div><div class="dw"><div class="row"><b>Menú</b><button class="btn sec sm" data-a="menu">✕</button></div>';
+  if(role==='visitor')h+=`<h3>Iniciar sesión</h3><p class="mu">Solo para negocios y administrador. Los clientes pueden comprar sin iniciar sesión.</p><label>Usuario</label><input id="lu" autocomplete="username" autocapitalize="none"><label>Contraseña</label><input id="lw" type="password" autocomplete="current-password">${er}<button class="btn org" style="width:100%" data-a="login">Entrar</button>${needsSetup?`<hr style="border:0;border-top:1px solid var(--bd);margin:14px 0"><b>Primera vez: configurar administrador</b><p class="mu">Escribe el código de configuración que recibiste y elige tu contraseña (mínimo 8 caracteres).</p><label>Código de configuración</label><input id="bt" autocomplete="off"><label>Nueva contraseña de administrador</label><input id="bw" type="password" autocomplete="new-password"><button class="btn sec" style="width:100%" data-a="boot">Crear administrador</button>`:''}`;
+  else{const who=role==='admin'?'Administrador':((S.biz.find(b=>b.id===bid)||{}).name||'Negocio');h+=`<p class="mu">Sesión iniciada como</p><p><b>${esc(who)}</b> <span class="badge">${role==='admin'?'Administrador':'Negocio'}</span></p><button class="btn" style="width:100%" data-a="panel">${role==='admin'?'Ir al módulo de administrador':'Ir a mi panel'}</button><br><br><button class="btn red" style="width:100%" data-a="logout">Cerrar sesión</button>`}
+  return h+'</div>';
+}
+(async()=>{
+  render();
+  const c=await ensureSb();
+  if(!c){sbStatus='offline';sbLastError='No cargó el SDK de Supabase.';render();return}
+  try{
+    await refreshRole();
+    await loadCatalog();
+    await loadOrders();
+    sbStatus='online';sbLastError='';
+  }catch(e){sbStatus='error';sbLastError=(e&&e.message)||String(e)}
+  render();
+  fnCall('status').then(r=>{needsSetup=!!r.needs_setup;render(true)});
+  c.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&role!=='visitor'){role='visitor';bid=null;orders=[];view='shop';render()}});
+  setInterval(async()=>{
+    const ae=document.activeElement;
+    if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return;
+    try{await loadCatalog();await loadOrders();render(true)}catch(e){}
+  },30000);
+})();
+</script>
+</body>
+</html>
