@@ -119,6 +119,7 @@ input[type=file]{min-width:0;max-width:100%}
   .top{padding:8px 10px;gap:6px}.hb{padding:6px}
   select{max-width:100%}
 }
+.lnkp{background:none;border:0;color:var(--ac);text-decoration:underline;cursor:pointer;padding:0;font:inherit;text-align:left}
 </style>
 </head>
 <body>
@@ -410,7 +411,7 @@ async function importCSV(f){
 }
 function pr(n){const[c,d]=Number(n||0).toFixed(2).split('.');const cf=Number(c).toLocaleString('en-US');return `<span class="pr"><small>${esc(S.set.cur||'L')}</small>${cf}<small>${d}</small></span>`}
 const isMob=()=>!!(window.matchMedia&&window.matchMedia('(max-width:760px)').matches);
-let railMode=true,catOpen=false;
+let railMode=true,catOpen=false,pfrom=null;
 const clickedSet=new Set();
 function trackClick(pid){
   if(!pid||clickedSet.has(pid))return;clickedSet.add(pid);
@@ -516,6 +517,12 @@ async function order(){
   done={bizName:b.name,link:'https://wa.me/'+b.phone.replace(/\D/g,'')+'?text='+encodeURIComponent(msg)};
   cart={biz:null,items:{}};render();
 }
+function itemRow(o,i){
+  const p=S.prods.find(x=>x.id===i.id)||S.prods.find(x=>x.biz===o.biz&&x.name===i.name);
+  const th=p&&imgSrc(p)?`<img src="${esc(imgSrc(p))}" alt="" loading="lazy" style="width:36px;height:36px;object-fit:cover;border-radius:6px;flex:none">`:`<span style="font-size:24px;flex:none">${esc((p&&p.emoji)||'🛍️')}</span>`;
+  const nm=p?`<button type="button" class="lnkp" data-a="openpa" data-v="${esc(p.id)}">${esc(i.name)}</button>`:`${esc(i.name)} <span class="mu">(ya no está en el catálogo)</span>`;
+  return `<div class="row" style="justify-content:flex-start;gap:8px;margin:5px 0;flex-wrap:nowrap">${th}<span style="min-width:0">${esc(i.n)} × ${nm}<br><span class="mu">${m(i.price)} c/u</span></span></div>`;
+}
 function adminV(){
   const sc=role==='biz'?bid:null;const T=sc?[['res','Resumen'],['prod','Productos'],['ped','Pedidos']]:[['res','🏠 Inicio'],['biz','🏪 Negocios'],['usr','👥 Usuarios'],['prod','📦 Productos'],['cat','🏷️ Categorías'],['ped','🧾 Pedidos'],['aj','⚙️ Configuración']];const OR=orders.filter(o=>!sc||o.biz===sc),SB=S.biz.filter(b=>!sc||b.id===sc),SP=S.prods.filter(p=>!sc||p.biz===sc);
   let h=(sc?'<h3 style="margin:0 0 8px">🏪 Panel de '+esc((S.biz.find(b=>b.id===sc)||{}).name)+'</h3>':'<h3 style="margin:0 0 8px">⚙️ Módulo de administrador</h3>')+'<div class="chips">'+T.map(([k,l])=>`<button class="tab ${atab===k?'on':''}" data-a="atab" data-v="${k}">${l}</button>`).join('')+'</div>';
@@ -550,7 +557,7 @@ function adminV(){
     if(SP.length>visSP.length)h+=`<div style="text-align:center;margin-top:10px"><button type="button" class="btn sec" data-a="amore">Cargar más (${SP.length-visSP.length} restantes)</button></div>`;
   }
   if(atab==='ped'){
-    h+=OR.length?[...OR].sort((a,b)=>b.ts-a.ts).map(o=>`<div class="card" style="margin-bottom:8px"><div class="row"><b>${esc(o.bizName)}</b><span class="badge">${esc(o.status)}</span></div><div class="mu">${new Date(o.ts).toLocaleString('es')} · #${esc(o.id)}</div>${o.items.map(i=>`<div>${esc(i.n)} × ${esc(i.name)}</div>`).join('')}<div>Total <b>${m(o.total)}</b> · comisión ${m(o.comm)}</div><select data-a="st" data-v="${o.id}">${['nuevo','entregado','cancelado'].map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select></div>`).join(''):'<div class="card">Aún no hay pedidos.</div>';
+    h+=OR.length?[...OR].sort((a,b)=>b.ts-a.ts).map(o=>`<div class="card" style="margin-bottom:8px"><div class="row"><b>${esc(o.bizName)}</b><span class="badge">${esc(o.status)}</span></div><div class="mu">${new Date(o.ts).toLocaleString('es')} · #${esc(o.id)}</div>${o.items.map(i=>itemRow(o,i)).join('')}<div>Total <b>${m(o.total)}</b> · comisión ${m(o.comm)}</div><select data-a="st" data-v="${o.id}">${['nuevo','entregado','cancelado'].map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select></div>`).join(''):'<div class="card">Aún no hay pedidos.</div>';
   }
   if(atab==='cat'&&!sc){
     const cnt=c=>S.prods.filter(p=>(p.cat||'General')===c).length;
@@ -597,8 +604,9 @@ document.addEventListener('click',async e=>{
   else if(a==='railtoggle'){railMode=!railMode}
   else if(a==='more'){lim+=24}
   else if(a==='amore'){alim+=30}
-  else if(a==='openp'){trackClick(v);pid=v;pqty=1;pidx=0;pzoom=false;plightbox=false;view='prod';window.scrollTo({top:0,behavior:'smooth'})}
-  else if(a==='closep'){view='shop';pid=null;pzoom=false;plightbox=false}
+  else if(a==='openpa'){pfrom={view,atab};pid=v;pqty=1;pidx=0;pzoom=false;plightbox=false;view='prod';window.scrollTo({top:0,behavior:'smooth'})}
+  else if(a==='openp'){pfrom=null;trackClick(v);pid=v;pqty=1;pidx=0;pzoom=false;plightbox=false;view='prod';window.scrollTo({top:0,behavior:'smooth'})}
+  else if(a==='closep'){if(pfrom){view=pfrom.view;atab=pfrom.atab;pfrom=null}else view='shop';pid=null;pzoom=false;plightbox=false}
   else if(a==='togglezoom'){pzoom=!pzoom}
   else if(a==='openlb'){e.stopPropagation();plightbox=true;pzoom=false}
   else if(a==='closelb'){if(e.target===t||t.tagName==='BUTTON'){plightbox=false;pzoom=false}}
