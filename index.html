@@ -168,9 +168,16 @@ const uniqCI=a=>{const seen=new Set(),o=[];for(const c of a){const t=String(c==n
 const catsOf=id=>{const b=S.biz.find(x=>x.id===id);return uniqCI([...((b&&b.cats)||[]),...S.prods.filter(p=>p.biz===id).map(p=>p.cat||'General')])};
 const allCats=()=>uniqCI(S.biz.flatMap(b=>catsOf(b.id)));
 const catOpts=(id,sel)=>{const l=catsOf(id);if(!l.some(c=>c.toLowerCase()==='general'))l.unshift('General');const cur=String(sel||'General');if(!l.some(c=>c.toLowerCase()===cur.toLowerCase()))l.push(cur);return l.map(c=>`<option value="${esc(c)}" ${cur.toLowerCase()===c.toLowerCase()?'selected':''}>${esc(c)}</option>`).join('')};
-let shopCats=[],catBiz=null;
+const DEV={name:'Alejandro Quiroz',phone:'50488612978',show:'8861-2978'};
+const devReq=()=>`<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)"><div class="mu" style="margin-bottom:6px">¿Tienes un negocio y aún no tienes usuario?</div><a class="btn sec" style="display:block;width:100%;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${DEV.phone}?text=${encodeURIComponent('Hola '+DEV.name.split(' ')[0]+', quiero solicitar un usuario para mi negocio en SMC Online Stores.')}">📲 Solicitar usuario por WhatsApp</a></div>`;
+const devCredits=()=>`<div class="mu" style="text-align:center;margin-top:16px;font-size:12px">Desarrollado por <b>${esc(DEV.name)}</b><br><a href="tel:+${DEV.phone}" style="color:var(--ac)">${esc(DEV.show)}</a></div>`;
+let shopCats=[],catBiz=null,acc=null;
+function genPw(){const al='abcdefghjkmnpqrstuvwxyz23456789',a=new Uint32Array(10);(window.crypto||{getRandomValues:x=>x.map(()=>Math.random()*4294967296)}).getRandomValues(a);return [...a].map(n=>al[n%al.length]).join('')}
+const siteUrl=()=>location.href.split('#')[0].split('?')[0];
+const mkAcc=(b,user,pw)=>({biz:b.id,name:b.name,phone:b.phone||'',user,pw,t:Date.now()});
+function accText(a){return 'Hola '+a.name+' 👋\nYa tienes acceso para administrar tu tienda en SMC Online Stores:\n\n🌐 Página: '+siteUrl()+'\n👤 Usuario: '+a.user+'\n🔑 Contraseña: '+a.pw+'\n\nCómo entrar: abre la página, toca ☰ (arriba) y escribe tu usuario y contraseña. Después cambia tu contraseña en Resumen → "Cambiar mi contraseña".\n\n🔗 Tu enlace para compartir con tus clientes: '+storeUrl(a.biz)}
 const storeUrl=id=>location.href.split('#')[0].split('?')[0]+'?t='+encodeURIComponent(id);
-async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Enlace copiado ✓')}catch(e){prompt('Copia este enlace:',t)}}
+async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg||'Enlace copiado ✓')}catch(e){prompt('Copia este texto:',t)}}
 function shareStore(id){
   const b=S.biz.find(x=>x.id===id);if(!b)return;
   const url=storeUrl(id),txt='Mira la tienda '+b.name+' en SMC Online Stores:';
@@ -288,7 +295,7 @@ async function login(){
 }
 async function logout(){
   const c=await ensureSb();await c.auth.signOut();
-  session=null;role='visitor';bid=null;orders=[];view='shop';menu=false;
+  session=null;role='visitor';bid=null;orders=[];view='shop';menu=false;acc=null;
   try{await loadCatalog()}catch(e){}
   render();
 }
@@ -549,7 +556,7 @@ function adminV(){
   else if(sbStatus==='connecting')h+='<div class="note">⏳ Conectando con Supabase…</div>';
   else h+=`<div class="note" style="border-left-color:#dc2626">⚠️ Sin sincronizar con Supabase${sbLastError?' ('+esc(sbLastError)+')':''} <button class="btn sec sm" style="margin-left:8px" data-a="sync">Reintentar</button></div>`;
   if(atab==='res'){
-    if(sc){const b0=S.biz.find(b=>b.id===sc);if(b0)h+=`<div class="card" style="margin-bottom:12px"><b>🔗 Enlace directo a tu tienda</b><div class="mu" style="margin:6px 0;word-break:break-all">${esc(storeUrl(b0.id))}</div><div class="row" style="justify-content:flex-start"><button type="button" class="btn sm" data-a="copystore" data-v="${esc(b0.id)}">Copiar enlace</button><button type="button" class="btn sec sm" data-a="sharestore" data-v="${esc(b0.id)}">📲 Compartir</button></div><div class="mu" style="margin-top:6px">Quien lo abra entra directo al catálogo de tu tienda.</div></div>`}
+    if(sc){const b0=S.biz.find(b=>b.id===sc);if(b0)h+=`<div class="card" style="margin-bottom:12px"><b>🔗 Enlace directo a tu tienda</b><div class="mu" style="margin:6px 0;word-break:break-all">${esc(storeUrl(b0.id))}</div><div class="row" style="justify-content:flex-start"><button type="button" class="btn sm" data-a="copystore" data-v="${esc(b0.id)}">Copiar enlace</button><button type="button" class="btn sec sm" data-a="sharestore" data-v="${esc(b0.id)}">📲 Compartir</button></div><div class="mu" style="margin-top:6px">Quien lo abra entra directo al catálogo de tu tienda.</div></div>`;h+=`<div class="card" style="margin-bottom:12px"><b>🔑 Cambiar mi contraseña</b><label>Nueva contraseña (mínimo 8 caracteres)</label><input id="npw" type="password" autocomplete="new-password"><button type="button" class="btn sm" data-a="chpw">Cambiar contraseña</button></div>`}
     if(!sc)h+='<div class="grid" style="margin-bottom:12px">'+[['biz','🏪','Negocios',S.biz.length],['usr','👥','Usuarios',S.biz.filter(b=>b.user).length],['prod','📦','Productos',S.prods.length],['cat','🏷️','Categorías',S.cats.length],['ped','🧾','Pedidos',orders.length],['aj','⚙️','Configuración','']].map(([k,i,t,n])=>`<button class="card qk" data-a="atab" data-v="${k}"><span style="font-size:26px">${i}</span><br><b>${t}</b><div class="mu">${n}</div></button>`).join('')+'</div>';
     const L=OR.filter(o=>o.status!=='cancelado'),v=L.reduce((a,o)=>a+o.total,0),c=L.reduce((a,o)=>a+o.comm,0);
     h+=`<div class="row" style="align-items:stretch"><div class="card stat">Ventas<b>${m(v)}</b></div><div class="card stat">${sc?'Comisión SMC':'Tu comisión'} (${S.set.comm}%)<b>${m(c)}</b></div><div class="card stat">Pedidos<b>${L.length}</b></div></div>`;
@@ -562,9 +569,11 @@ function adminV(){
   }
   if(atab==='usr'){
     if(!S.biz.length)return h+'<div class="card">Primero crea un negocio en la pestaña Negocios.</div>';
+    if(acc&&Date.now()-acc.t>900000)acc=null;
+    if(acc)h+=`<div class="card" style="border-left:4px solid var(--ok);margin-bottom:12px"><b>✅ Acceso listo para compartir</b> <span class="mu">· ${esc(acc.name)}</span><div style="white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:10px;margin:8px 0;font-size:13px;overflow-wrap:anywhere">${esc(accText(acc))}</div><div class="row" style="justify-content:flex-start"><button type="button" class="btn sm" style="background:var(--ok);color:#fff" data-a="accwa">📲 WhatsApp al negocio</button><button type="button" class="btn sec sm" data-a="accsh">📤 Compartir…</button><button type="button" class="btn sec sm" data-a="acccp">📋 Copiar</button><button type="button" class="btn red sm" data-a="accx">Cerrar</button></div><div class="mu" style="margin-top:6px">La contraseña solo se muestra ahora y no queda guardada en ningún lado. Si la pierdes, genera una nueva con "🔑 Nueva clave y compartir". Esta tarjeta se borra sola en 15 minutos.</div></div>`;
     const e=S.biz.find(b=>b.id===(ed&&ed.t==='usr'?ed.id:S.biz[0].id))||S.biz[0];
     h+=`<div class="card"><b>Crear o editar el usuario de un negocio</b><br><label>Negocio</label><select id="ub" data-a="usel">${S.biz.map(b=>`<option value="${b.id}" ${b.id===e.id?'selected':''}>${esc(b.name)}</option>`).join('')}</select><label>Usuario (sin espacios)</label><input id="uu" autocapitalize="none" value="${esc(e.user)}"><label>Contraseña (mínimo 6${e.user?'; vacío = no cambiar':''})</label><input id="up" type="password" autocomplete="new-password"><button class="btn" data-a="suser">Guardar usuario</button></div><br>`;
-    h+='<div class="card wrap"><table><tr><th>Negocio</th><th>Usuario</th><th>Acceso</th><th></th></tr>'+S.biz.map(b=>`<tr><td>${esc(b.name)}</td><td>${esc(b.user||'—')}</td><td>${b.user?'✅ activo':'⚠️ sin acceso'}</td><td><button class="btn sec sm" data-a="uacc" data-v="${b.id}">Editar</button> ${b.user?`<button class="btn red sm" data-a="urev" data-v="${b.id}">Quitar acceso</button>`:''}</td></tr>`).join('')+'</table></div>';
+    h+='<div class="card wrap"><table><tr><th>Negocio</th><th>Usuario</th><th>Acceso</th><th></th></tr>'+S.biz.map(b=>`<tr><td>${esc(b.name)}</td><td>${esc(b.user||'—')}</td><td>${b.user?'✅ activo':'⚠️ sin acceso'}</td><td><button class="btn sec sm" data-a="uacc" data-v="${b.id}">Editar</button> ${b.user?`<button class="btn sec sm" data-a="accnew" data-v="${b.id}">🔑 Nueva clave y compartir</button> `:''}${b.user?`<button class="btn red sm" data-a="urev" data-v="${b.id}">Quitar acceso</button>`:''}</td></tr>`).join('')+'</table></div>';
   }
   if(atab==='prod'){
     if(!S.biz.length)return h+'<div class="card">Primero crea un negocio.</div>';
@@ -649,7 +658,7 @@ document.addEventListener('click',async e=>{
   else if(a==='clear')cart={biz:null,items:{}};
   else if(a==='order')return order();
   else if(a==='ok'){done=null;view='shop'}
-  else if(a==='atab'){atab=v;ed=null;resetAiDraft('');pimgsKey=null}
+  else if(a==='atab'){atab=v;ed=null;resetAiDraft('');pimgsKey=null;acc=null}
   else if(a==='cancel'){ed=null;resetAiDraft('');pimgsKey=null}
   else if(a==='ebiz')ed={t:'biz',id:v};
   else if(a==='eprod'){ed={t:'prod',id:v};const pr0=S.prods.find(x=>x.id===v);resetAiDraft(pr0?imgSrc(pr0):'');}
@@ -665,6 +674,7 @@ document.addEventListener('click',async e=>{
     if(!b.user&&!pw){toast('Escribe una contraseña');return}
     const r=await fnCall('save_user',{biz:b.id,username:u,password:pw});
     if(r.error){toast(r.error);return}
+    if(pw)acc=mkAcc(b,u,pw);
     toast(r.created?'Usuario creado ✓':'Usuario actualizado ✓');
     try{await loadCatalog()}catch(e){}
     ed={t:'usr',id:b.id}}
@@ -740,6 +750,12 @@ document.addEventListener('click',async e=>{
   else if(a==='tvis'){const p=S.prods.find(x=>x.id===v);if(!p||(role==='biz'&&p.biz!==bid))return;p.visible=p.visible===false;toast(p.visible?'Visible en el catálogo ✓':'Oculto del catálogo');return save()}
   else if(a==='copystore')return copyText(storeUrl(v));
   else if(a==='sharestore')return shareStore(v);
+  else if(a==='accnew'){const b=S.biz.find(x=>x.id===v);if(!b||!b.user)return;if(!confirm('Esto cambia la contraseña actual de '+b.name+'. ¿Generar una nueva y compartirla?'))return;const pw=genPw();const r=await fnCall('save_user',{biz:b.id,username:b.user,password:pw});if(r.error){toast(r.error);return}acc=mkAcc(b,b.user,pw);toast('Contraseña nueva lista ✓')}
+  else if(a==='accwa'){if(!acc)return;const d0=String(acc.phone||'').replace(/\D/g,'');window.open('https://wa.me/'+d0+'?text='+encodeURIComponent(accText(acc)),'_blank','noopener');return}
+  else if(a==='accsh'){if(!acc)return;if(navigator.share){navigator.share({title:'Acceso a SMC Online Stores',text:accText(acc)}).catch(()=>{})}else copyText(accText(acc),'Mensaje copiado ✓');return}
+  else if(a==='acccp')return copyText(accText(acc),'Mensaje copiado ✓');
+  else if(a==='accx'){acc=null}
+  else if(a==='chpw'){const np=val('npw');if(np.length<8){toast('La contraseña debe tener al menos 8 caracteres');return}const c0=await ensureSb();const {error}=await c0.auth.updateUser({password:np});if(error){toast(error.message);return}const el=$('#npw');if(el)el.value='';toast('Contraseña cambiada ✓');return}
   else if(a==='toff'){const p=S.prods.find(x=>x.id===v);if(p)p.off=!p.off;return save()}
   else if(a==='sset'){const np=val('sa').trim();S.set=Object.assign({},S.set,{name:'SMC Online Stores',comm:parseFloat(val('sc'))||0,cur:val('sm').trim()||'L'});if(np){if(np.length<8){toast('La contraseña debe tener al menos 8 caracteres');return}const c0=await ensureSb();const {error:pe}=await c0.auth.updateUser({password:np});if(pe){toast(pe.message);return}}toast('Guardado ✓');return save()}
   else if(a==='demo'){
@@ -966,7 +982,7 @@ function drawer(){
   if(!menu)return '';
   const er=lerr?`<div class="err">${esc(lerr)}</div>`:'';
   let h='<div class="bk" data-a="menu"></div><div class="dw"><div class="row"><b>Menú</b><button class="btn sec sm" data-a="menu">✕</button></div>';
-  if(role==='visitor')h+=`<h3>Iniciar sesión</h3><p class="mu">Solo para negocios y administrador. Los clientes pueden comprar sin iniciar sesión.</p><label>Usuario</label><input id="lu" autocomplete="username" autocapitalize="none"><label>Contraseña</label><input id="lw" type="password" autocomplete="current-password">${er}<button class="btn org" style="width:100%" data-a="login">Entrar</button>${needsSetup?`<hr style="border:0;border-top:1px solid var(--bd);margin:14px 0"><b>Primera vez: configurar administrador</b><p class="mu">Escribe el código de configuración que recibiste y elige tu contraseña (mínimo 8 caracteres).</p><label>Código de configuración</label><input id="bt" autocomplete="off"><label>Nueva contraseña de administrador</label><input id="bw" type="password" autocomplete="new-password"><button class="btn sec" style="width:100%" data-a="boot">Crear administrador</button>`:''}`;
+  if(role==='visitor')h+=`<h3>Iniciar sesión</h3><p class="mu">Solo para negocios y administrador. Los clientes pueden comprar sin iniciar sesión.</p><label>Usuario</label><input id="lu" autocomplete="username" autocapitalize="none"><label>Contraseña</label><input id="lw" type="password" autocomplete="current-password">${er}<button class="btn org" style="width:100%" data-a="login">Entrar</button>${devReq()}${needsSetup?`<hr style="border:0;border-top:1px solid var(--bd);margin:14px 0"><b>Primera vez: configurar administrador</b><p class="mu">Escribe el código de configuración que recibiste y elige tu contraseña (mínimo 8 caracteres).</p><label>Código de configuración</label><input id="bt" autocomplete="off"><label>Nueva contraseña de administrador</label><input id="bw" type="password" autocomplete="new-password"><button class="btn sec" style="width:100%" data-a="boot">Crear administrador</button>`:''}${devCredits()}`;
   else{const who=role==='admin'?'Administrador':((S.biz.find(b=>b.id===bid)||{}).name||'Negocio');h+=`<p class="mu">Sesión iniciada como</p><p><b>${esc(who)}</b> <span class="badge">${role==='admin'?'Administrador':'Negocio'}</span></p><button class="btn" style="width:100%" data-a="panel">${role==='admin'?'Ir al módulo de administrador':'Ir a mi panel'}</button><br><br><button class="btn red" style="width:100%" data-a="logout">Cerrar sesión</button>`}
   return h+'</div>';
 }
