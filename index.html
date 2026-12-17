@@ -169,11 +169,19 @@ const catsOf=id=>{const b=S.biz.find(x=>x.id===id);return uniqCI([...((b&&b.cats
 const allCats=()=>uniqCI(S.biz.flatMap(b=>catsOf(b.id)));
 const catOpts=(id,sel)=>{const l=catsOf(id);if(!l.some(c=>c.toLowerCase()==='general'))l.unshift('General');const cur=String(sel||'General');if(!l.some(c=>c.toLowerCase()===cur.toLowerCase()))l.push(cur);return l.map(c=>`<option value="${esc(c)}" ${cur.toLowerCase()===c.toLowerCase()?'selected':''}>${esc(c)}</option>`).join('')};
 let shopCats=[],catBiz=null;
+const storeUrl=id=>location.href.split('#')[0].split('?')[0]+'?t='+encodeURIComponent(id);
+async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Enlace copiado ✓')}catch(e){prompt('Copia este enlace:',t)}}
+function shareStore(id){
+  const b=S.biz.find(x=>x.id===id);if(!b)return;
+  const url=storeUrl(id),txt='Mira la tienda '+b.name+' en SMC Online Stores:';
+  if(navigator.share){navigator.share({title:b.name,text:txt,url}).catch(()=>{})}
+  else window.open('https://wa.me/?text='+encodeURIComponent(txt+' '+url),'_blank','noopener');
+}
 const curBz=()=>S.biz.find(b=>b.id===(role==='biz'?bid:(catBiz||(S.biz[0]||{}).id)));
 const fromBiz=r=>({id:r.id,name:r.name,emoji:r.emoji,desc:r.descr,phone:r.phone,cats:Array.isArray(r.cats)?r.cats:[]});
 const toBiz=b=>({id:b.id,name:b.name,emoji:b.emoji||'🏪',descr:b.desc||'',phone:b.phone||'',cats:Array.isArray(b.cats)?b.cats:[]});
-const fromProd=r=>{const im=Array.isArray(r.imgs)&&r.imgs.length?r.imgs:(r.img?[r.img]:[]);return{id:r.id,biz:r.biz,name:r.name,price:Number(r.price),cat:r.cat,desc:r.descr,emoji:r.emoji,off:r.off,imgs:im,img:im[0]||undefined,clicks:Number(r.clicks||0)}};
-const toProd=p=>{const im=imgList(p);return{id:p.id,biz:p.biz,name:p.name,price:Number(p.price)||0,cat:p.cat||'General',descr:p.desc||'',emoji:p.emoji||'🛍️',off:!!p.off,imgs:im,img:im[0]||null}};
+const fromProd=r=>{const im=Array.isArray(r.imgs)&&r.imgs.length?r.imgs:(r.img?[r.img]:[]);return{id:r.id,biz:r.biz,name:r.name,price:Number(r.price),cat:r.cat,desc:r.descr,emoji:r.emoji,off:r.off,imgs:im,img:im[0]||undefined,clicks:Number(r.clicks||0),visible:r.visible!==false}};
+const toProd=p=>{const im=imgList(p);return{id:p.id,biz:p.biz,name:p.name,price:Number(p.price)||0,cat:p.cat||'General',descr:p.desc||'',emoji:p.emoji||'🛍️',off:!!p.off,imgs:im,img:im[0]||null,visible:p.visible!==false}};
 const fromOrder=r=>({id:r.id,biz:r.biz,bizName:r.biz_name,items:Array.isArray(r.items)?r.items:[],total:Number(r.total||0),comm:Number(r.comm||0),status:r.status||'nuevo',ts:Number(r.ts||0)});
 
 async function ensureSb() {
@@ -437,15 +445,15 @@ function shop(){
   const bs=S.biz;
   if(!bs.length)return '<div class="card">Aún no hay negocios registrados.'+(role==='admin'?' Ve a <b>Admin → Configuración</b> para cargar datos de ejemplo o a <b>Negocios</b> para crear el primero.':'')+'</div>';
   const cb=bs.find(b=>b.id===fb);
-  {const iu=new Set(S.prods.filter(p=>fb==='all'||p.biz===fb).map(p=>(p.cat||'General').toLowerCase()));
+  {const iu=new Set(S.prods.filter(p=>p.visible!==false&&(fb==='all'||p.biz===fb)).map(p=>(p.cat||'General').toLowerCase()));
    shopCats=(fb==='all'?allCats():catsOf(fb)).filter(c=>iu.has(c.toLowerCase()));
    if(fc!=='all'&&!shopCats.some(c=>c.toLowerCase()===String(fc).toLowerCase()))fc='all'}
-  const ps=S.prods.filter(p=>(fb==='all'||p.biz===fb)&&(fc==='all'||(p.cat||'General').toLowerCase()===String(fc).toLowerCase())&&p.name.toLowerCase().includes(q.toLowerCase())&&bs.some(b=>b.id===p.biz)&&(!mp||p.price<=mp));
+  const ps=S.prods.filter(p=>p.visible!==false&&(fb==='all'||p.biz===fb)&&(fc==='all'||(p.cat||'General').toLowerCase()===String(fc).toLowerCase())&&p.name.toLowerCase().includes(q.toLowerCase())&&bs.some(b=>b.id===p.biz)&&(!mp||p.price<=mp));
   if(sort==='rel')ps.sort((a,b)=>(b.clicks||0)-(a.clicks||0));
   if(sort==='lo')ps.sort((a,b)=>a.price-b.price);if(sort==='hi')ps.sort((a,b)=>b.price-a.price);
   const cats=['all',...shopCats];const side='<aside><b>Negocios</b>'+[['all','General'],...bs.map(b=>[b.id,b.emoji+' '+b.name])].map(([id,l])=>`<button class="sl ${fb===id?'on':''}" data-a="fb" data-v="${id}">${esc(l)}</button>`).join('')+'<br><b>Categorías</b>'+cats.map(c=>`<button class="sl ${fc===c?'on':''}" data-a="fc" data-v="${esc(c)}">${c==='all'?'Todas':esc(c)}</button>`).join('')+`<br><b>Precio máximo (${esc(S.set.cur||'L')})</b><input type="number" data-a="mp" value="${mp||''}" placeholder="Sin límite"></aside>`;
   let h=fb==='all'&&!q?`<div class="hero"><h2>Compra local en San Marcos</h2><p>Productos de los negocios de tu pueblo, pedidos directo por WhatsApp.</p></div>`:'';
-  if(cb)h+=`<div class="note"><b>${esc(cb.emoji)} ${esc(cb.name)}</b><br>${esc(cb.desc)}</div>`;
+  if(cb)h+=`<div class="note"><b>${esc(cb.emoji)} ${esc(cb.name)}</b><br>${esc(cb.desc)}<div class="row" style="justify-content:flex-start;margin-top:8px"><button type="button" class="btn sec sm" data-a="copystore" data-v="${esc(cb.id)}">🔗 Copiar enlace</button><button type="button" class="btn sec sm" data-a="sharestore" data-v="${esc(cb.id)}">📲 Compartir</button></div></div>`;
   const railOK=isMob()&&!q&&railMode&&fc!=='all';
   h+='<div class="catbar'+(catOpen?' open':'')+'"><div class="cb-strip">'+cats.map(c=>`<button type="button" class="tab ${fc===c?'on':''}" data-a="fc" data-v="${esc(c)}">${c==='all'?'Todas':esc(c)}</button>`).join('')+'</div><button type="button" class="btn sec sm cb-t" data-a="catopen" aria-label="Mostrar todas las categorías">'+(catOpen?'▴':'▾')+'</button></div>';
   const vis=ps.slice(0,lim);
@@ -464,7 +472,7 @@ function prodV(){
   const b=S.biz.find(x=>x.id===p.biz)||{name:'Negocio local',emoji:'🏪',id:''};
   const imgsP=imgList(p),src=imgsP[Math.min(pidx,imgsP.length-1)]||'';
   const thumbs=imgsP.length>1?`<div class="pd-th">${imgsP.map((u,k)=>`<button type="button" class="pd-tb ${k===Math.min(pidx,imgsP.length-1)?'on':''}" data-a="pthumb" data-v="${k}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>`:'';
-  const rel=S.prods.filter(x=>x.biz===p.biz&&x.id!==p.id).slice(0,4);
+  const rel=S.prods.filter(x=>x.visible!==false&&x.biz===p.biz&&x.id!==p.id).slice(0,4);
   const lb=plightbox&&src?`<div class="lb-bk" data-a="closelb">
     <div class="lb-top">
       <button type="button" class="btn sec sm" data-a="togglelbzoom">${pzoom?'🔍 Reducir':'🔍 Acercar más'}</button>
@@ -541,6 +549,7 @@ function adminV(){
   else if(sbStatus==='connecting')h+='<div class="note">⏳ Conectando con Supabase…</div>';
   else h+=`<div class="note" style="border-left-color:#dc2626">⚠️ Sin sincronizar con Supabase${sbLastError?' ('+esc(sbLastError)+')':''} <button class="btn sec sm" style="margin-left:8px" data-a="sync">Reintentar</button></div>`;
   if(atab==='res'){
+    if(sc){const b0=S.biz.find(b=>b.id===sc);if(b0)h+=`<div class="card" style="margin-bottom:12px"><b>🔗 Enlace directo a tu tienda</b><div class="mu" style="margin:6px 0;word-break:break-all">${esc(storeUrl(b0.id))}</div><div class="row" style="justify-content:flex-start"><button type="button" class="btn sm" data-a="copystore" data-v="${esc(b0.id)}">Copiar enlace</button><button type="button" class="btn sec sm" data-a="sharestore" data-v="${esc(b0.id)}">📲 Compartir</button></div><div class="mu" style="margin-top:6px">Quien lo abra entra directo al catálogo de tu tienda.</div></div>`}
     if(!sc)h+='<div class="grid" style="margin-bottom:12px">'+[['biz','🏪','Negocios',S.biz.length],['usr','👥','Usuarios',S.biz.filter(b=>b.user).length],['prod','📦','Productos',S.prods.length],['cat','🏷️','Categorías',S.cats.length],['ped','🧾','Pedidos',orders.length],['aj','⚙️','Configuración','']].map(([k,i,t,n])=>`<button class="card qk" data-a="atab" data-v="${k}"><span style="font-size:26px">${i}</span><br><b>${t}</b><div class="mu">${n}</div></button>`).join('')+'</div>';
     const L=OR.filter(o=>o.status!=='cancelado'),v=L.reduce((a,o)=>a+o.total,0),c=L.reduce((a,o)=>a+o.comm,0);
     h+=`<div class="row" style="align-items:stretch"><div class="card stat">Ventas<b>${m(v)}</b></div><div class="card stat">${sc?'Comisión SMC':'Tu comisión'} (${S.set.comm}%)<b>${m(c)}</b></div><div class="card stat">Pedidos<b>${L.length}</b></div></div>`;
@@ -549,7 +558,7 @@ function adminV(){
   if(atab==='biz'){
     const e=ed&&ed.t==='biz'?S.biz.find(b=>b.id===ed.id)||{}:{};
     h+=`<div class="card"><b>${e.id?'Editar':'Nuevo'} negocio</b><br><label>Nombre</label><input id="bn" value="${esc(e.name)}"><label>Emoji</label><input id="be" value="${esc(e.emoji||'🏪')}"><label>Descripción</label><input id="bd" value="${esc(e.desc)}"><label>WhatsApp (con código de país, ej. 50499999999)</label><input id="bp" inputmode="tel" value="${esc(e.phone)}"><button class="btn" data-a="sbiz" data-v="${esc(e.id||'')}">Guardar</button> ${e.id?'<button class="btn sec" data-a="cancel">Cancelar</button>':''}</div><br>`;
-    h+=S.biz.map(b=>`<div class="card row" style="margin-bottom:8px"><span>${esc(b.emoji)} <b>${esc(b.name)}</b><br><span class="mu">${esc(b.phone)} · ${b.user?'🔑 usuario: '+esc(b.user):'⚠️ sin acceso'} · ${S.prods.filter(p=>p.biz===b.id).length} productos</span></span><span><button class="btn sec sm" data-a="uacc" data-v="${b.id}">Acceso</button> <button class="btn sec sm" data-a="ebiz" data-v="${b.id}">Editar</button> <button class="btn red sm" data-a="dbiz" data-v="${b.id}">Borrar</button></span></div>`).join('');
+    h+=S.biz.map(b=>`<div class="card row" style="margin-bottom:8px"><span>${esc(b.emoji)} <b>${esc(b.name)}</b><br><span class="mu">${esc(b.phone)} · ${b.user?'🔑 usuario: '+esc(b.user):'⚠️ sin acceso'} · ${S.prods.filter(p=>p.biz===b.id).length} productos</span></span><span><button class="btn sec sm" data-a="copystore" data-v="${b.id}">🔗 Enlace</button> <button class="btn sec sm" data-a="uacc" data-v="${b.id}">Acceso</button> <button class="btn sec sm" data-a="ebiz" data-v="${b.id}">Editar</button> <button class="btn red sm" data-a="dbiz" data-v="${b.id}">Borrar</button></span></div>`).join('');
   }
   if(atab==='usr'){
     if(!S.biz.length)return h+'<div class="card">Primero crea un negocio en la pestaña Negocios.</div>';
@@ -560,11 +569,11 @@ function adminV(){
   if(atab==='prod'){
     if(!S.biz.length)return h+'<div class="card">Primero crea un negocio.</div>';
     const e=ed&&ed.t==='prod'?S.prods.find(p=>p.id===ed.id)||{}:{};
-    ensureImgs(e);h+=`<div class="card"><b>${e.id?'Editar':'Nuevo'} producto</b><br><label>Negocio</label><select id="pb">${SB.map(b=>`<option value="${b.id}" ${b.id===(e.biz||fb)?'selected':''}>${esc(b.name)}</option>`).join('')}</select><label>Nombre</label><input id="pn" value="${esc(e.name)}"><label>Precio (${esc(S.set.cur||'L')})</label><input id="pp" type="number" step="0.01" value="${esc(e.price)}"><label>Categoría</label><div class="row" style="gap:6px;margin-bottom:6px"><select id="pcat" style="flex:1;margin:0">${catOpts(e.biz||(role==='biz'?bid:(fb!=='all'?fb:(SB[0]||{}).id)),e.cat)}</select><button type="button" class="btn sec sm" data-a="addcat">+ Categoría</button></div><label>Descripción</label><input id="pd" value="${esc(e.desc)}"><label>Imágenes (opcional, hasta 8; la primera es la principal)</label><div id="imgSlot">${imgSlotHtml()}</div><div class="row" style="gap:6px;justify-content:flex-start;margin-bottom:6px"><input id="pi" type="file" accept="image/*" multiple style="flex:1;margin:0"><button type="button" class="btn sec sm" data-a="pasteimg">📋 Pegar imagen</button></div><div class="mu" style="margin-bottom:6px">Elige varias a la vez, o copia una imagen y pégala con Ctrl+V (⌘+V en Mac) en esta pantalla. Si dejas el nombre vacío, se toma del primer archivo.</div><div id="aiSlot">${renderAiStudio(mainSrc())}</div><button class="btn" data-a="sprod" data-v="${esc(e.id||'')}">Guardar</button> ${e.id?'<button class="btn sec" data-a="cancel">Cancelar</button>':''}</div><br>`;
+    ensureImgs(e);h+=`<div class="card"><b>${e.id?'Editar':'Nuevo'} producto</b><br><label>Negocio</label><select id="pb">${SB.map(b=>`<option value="${b.id}" ${b.id===(e.biz||fb)?'selected':''}>${esc(b.name)}</option>`).join('')}</select><label>Nombre</label><input id="pn" value="${esc(e.name)}"><label>Precio (${esc(S.set.cur||'L')})</label><input id="pp" type="number" step="0.01" value="${esc(e.price)}"><label>Categoría</label><div class="row" style="gap:6px;margin-bottom:6px"><select id="pcat" style="flex:1;margin:0">${catOpts(e.biz||(role==='biz'?bid:(fb!=='all'?fb:(SB[0]||{}).id)),e.cat)}</select><button type="button" class="btn sec sm" data-a="addcat">+ Categoría</button></div><label>Descripción</label><input id="pd" value="${esc(e.desc)}"><label style="display:flex;gap:8px;align-items:center;color:var(--tx);margin:6px 0"><input type="checkbox" id="pvis" style="width:auto;margin:0" ${e.visible===false?'':'checked'}> Mostrar en el catálogo</label><label>Imágenes (opcional, hasta 8; la primera es la principal)</label><div id="imgSlot">${imgSlotHtml()}</div><div class="row" style="gap:6px;justify-content:flex-start;margin-bottom:6px"><input id="pi" type="file" accept="image/*" multiple style="flex:1;margin:0"><button type="button" class="btn sec sm" data-a="pasteimg">📋 Pegar imagen</button></div><div class="mu" style="margin-bottom:6px">Elige varias a la vez, o copia una imagen y pégala con Ctrl+V (⌘+V en Mac) en esta pantalla. Si dejas el nombre vacío, se toma del primer archivo.</div><div id="aiSlot">${renderAiStudio(mainSrc())}</div><button class="btn" data-a="sprod" data-v="${esc(e.id||'')}">Guardar</button> ${e.id?'<button class="btn sec" data-a="cancel">Cancelar</button>':''}</div><br>`;
     h+=`<div class="card row" style="margin-bottom:10px"><span><b>Importar / exportar</b><br><span class="mu">Archivo CSV (se abre en Excel). Columnas: nombre, precio, categoria, descripcion, agotado, imagen${sc?'':', negocio'}.</span></span><span><button class="btn sec sm" data-a="exp">Exportar</button> <label class="btn sec sm" style="display:inline-block;cursor:pointer">Importar<input type="file" id="imf" data-a="imp" accept=".csv,text/csv,text/plain" style="display:none"></label></span></div>`;
     const visSP=SP.slice(0,alim);
     h+=`<div class="mu" style="margin-bottom:8px">Mostrando ${visSP.length} de ${SP.length} productos</div>`;
-    h+=visSP.map(p=>{const b=S.biz.find(x=>x.id===p.biz);return `<div class="card row" style="margin-bottom:8px"><span>${imgSrc(p)?`<img src="${esc(imgSrc(p))}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:6px;vertical-align:middle">`:'🛍️'} <b>${esc(p.name)}</b> · ${m(p.price)}<br><span class="mu"><span class="badge">${esc(p.cat||'General')}</span> · ${esc(b?b.name:'—')}${p.off?' · agotado':''} · 👁 ${p.clicks||0}</span></span><span>${imgSrc(p)?`<button class="btn sec sm" data-a="dlprodimg" data-v="${p.id}" title="Descargar imagen">⬇ Foto</button> `:''}<button class="btn sec sm" data-a="toff" data-v="${p.id}">${p.off?'Disponible':'Agotado'}</button> <button class="btn sec sm" data-a="eprod" data-v="${p.id}">Editar</button> <button class="btn red sm" data-a="dprod" data-v="${p.id}">Borrar</button></span></div>`}).join('');
+    h+=visSP.map(p=>{const b=S.biz.find(x=>x.id===p.biz);return `<div class="card row" style="margin-bottom:8px"><span>${imgSrc(p)?`<img src="${esc(imgSrc(p))}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:6px;vertical-align:middle">`:'🛍️'} <b>${esc(p.name)}</b> · ${m(p.price)}<br><span class="mu"><span class="badge">${esc(p.cat||'General')}</span> · ${esc(b?b.name:'—')}${p.off?' · agotado':''}${p.visible===false?' · oculto del catálogo':''} · 👁 ${p.clicks||0}</span></span><span>${imgSrc(p)?`<button class="btn sec sm" data-a="dlprodimg" data-v="${p.id}" title="Descargar imagen">⬇ Foto</button> `:''}<button class="btn sec sm" data-a="tvis" data-v="${p.id}">${p.visible===false?'🚫 Oculto':'✅ En catálogo'}</button> <button class="btn sec sm" data-a="toff" data-v="${p.id}">${p.off?'Disponible':'Agotado'}</button> <button class="btn sec sm" data-a="eprod" data-v="${p.id}">Editar</button> <button class="btn red sm" data-a="dprod" data-v="${p.id}">Borrar</button></span></div>`}).join('');
     if(SP.length>visSP.length)h+=`<div style="text-align:center;margin-top:10px"><button type="button" class="btn sec" data-a="amore">Cargar más (${SP.length-visSP.length} restantes)</button></div>`;
   }
   if(atab==='ped'){
@@ -614,7 +623,7 @@ document.addEventListener('click',async e=>{
   if(a==='view'){view=v;done=null}
   else if(a==='sync'){toast('Sincronizando…');try{await loadCatalog();await loadOrders();sbStatus='online';sbLastError=''}catch(e){sbStatus='error';sbLastError=(e&&e.message)||String(e)}render();return}
   else if(a==='menu')menu=!menu;else if(a==='login')return login();else if(a==='boot')return boot();else if(a==='logout')return logout();else if(a==='panel'){view=role==='admin'?'admin':'panel';menu=false}
-  else if(a==='fb'){fb=v;fc='all';lim=24;view='shop';pid=null;pzoom=false;plightbox=false;done=null}
+  else if(a==='fb'){fb=v;fc='all';lim=24;try{const u=new URL(location.href);if(v==='all')u.searchParams.delete('t');else u.searchParams.set('t',v);history.replaceState(null,'',u)}catch(e){}view='shop';pid=null;pzoom=false;plightbox=false;done=null}
   else if(a==='fc'){fc=v;lim=24;view='shop';pid=null;pzoom=false;plightbox=false;done=null;catOpen=false;window.scrollTo({top:0,behavior:'smooth'})}
   else if(a==='catopen'){catOpen=!catOpen}
   else if(a==='railtoggle'){railMode=!railMode}
@@ -665,7 +674,7 @@ document.addEventListener('click',async e=>{
   else if(a==='catup'||a==='catdn'){const bz=curBz();if(!bz)return;const L=catsOf(bz.id),i=+v,j=a==='catup'?i-1:i+1;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];bz.cats=L;return save()}
   else if(a==='catdel'){const bz=curBz();if(!bz)return;const L=catsOf(bz.id),i=+v,c=L[i];if(!c||c.toLowerCase()==='general')return;const n=S.prods.filter(p=>p.biz===bz.id&&(p.cat||'General').toLowerCase()===c.toLowerCase()).length;if(!confirm('¿Borrar la categoría "'+c+'" de '+bz.name+'?'+(n?' Sus '+n+' producto(s) pasarán a "General".':'')))return;S.prods.forEach(p=>{if(p.biz===bz.id&&(p.cat||'General').toLowerCase()===c.toLowerCase())p.cat='General'});L.splice(i,1);bz.cats=L;if(String(fc).toLowerCase()===c.toLowerCase())fc='all';toast('Categoría borrada');return save()}
   else if(a==='addcat'){const nc=(prompt('Nombre de la nueva categoría para esta tienda:')||'').trim();if(!nc)return;const bz=S.biz.find(x=>x.id===(role==='biz'?bid:val('pb')));if(!bz){toast('Primero elige un negocio');return}const L=catsOf(bz.id);if(!L.some(c=>c.toLowerCase()===nc.toLowerCase())){L.push(nc);bz.cats=L;await save(true)}const sel=$('#pcat');if(sel)sel.innerHTML=catOpts(bz.id,nc);toast('Categoría agregada ✓');return}
-  else if(a==='sprod'){const chosenCat=val('pcat')||'General';{const bzS=S.biz.find(x=>x.id===(role==='biz'?bid:val('pb')));if(bzS){const L=catsOf(bzS.id);if(!L.some(c=>c.toLowerCase()===chosenCat.toLowerCase())){L.push(chosenCat);bzS.cats=L}}}const o={id:v||uid(),biz:role==='biz'?bid:val('pb'),name:val('pn').trim(),price:parseFloat(val('pp'))||0,cat:chosenCat,desc:val('pd').trim()};
+  else if(a==='sprod'){const chosenCat=val('pcat')||'General';{const bzS=S.biz.find(x=>x.id===(role==='biz'?bid:val('pb')));if(bzS){const L=catsOf(bzS.id);if(!L.some(c=>c.toLowerCase()===chosenCat.toLowerCase())){L.push(chosenCat);bzS.cats=L}}}const o={id:v||uid(),biz:role==='biz'?bid:val('pb'),name:val('pn').trim(),price:parseFloat(val('pp'))||0,cat:chosenCat,desc:val('pd').trim(),visible:!($('#pvis')&&!$('#pvis').checked)};
     if(!o.name||o.price<=0){toast('Falta nombre o precio');return}
     const i=S.prods.findIndex(p=>p.id===o.id);if(i>=0){o.off=S.prods[i].off}
     const oldUrls=i>=0?imgList(S.prods[i]):[];
@@ -728,6 +737,9 @@ document.addEventListener('click',async e=>{
   else if(a==='pthumb'){pidx=+v;pzoom=false}
   else if(a==='exp')return exportCSV();
   else if(a==='dprod'){const del=S.prods.filter(p=>p.id===v&&!(role==='biz'&&p.biz!==bid));S.prods=S.prods.filter(p=>p.id!==v||(role==='biz'&&p.biz!==bid));await save();if(sbStatus==='online')removeOldImgs(del.flatMap(imgList));return}
+  else if(a==='tvis'){const p=S.prods.find(x=>x.id===v);if(!p||(role==='biz'&&p.biz!==bid))return;p.visible=p.visible===false;toast(p.visible?'Visible en el catálogo ✓':'Oculto del catálogo');return save()}
+  else if(a==='copystore')return copyText(storeUrl(v));
+  else if(a==='sharestore')return shareStore(v);
   else if(a==='toff'){const p=S.prods.find(x=>x.id===v);if(p)p.off=!p.off;return save()}
   else if(a==='sset'){const np=val('sa').trim();S.set=Object.assign({},S.set,{name:'SMC Online Stores',comm:parseFloat(val('sc'))||0,cur:val('sm').trim()||'L'});if(np){if(np.length<8){toast('La contraseña debe tener al menos 8 caracteres');return}const c0=await ensureSb();const {error:pe}=await c0.auth.updateUser({password:np});if(pe){toast(pe.message);return}}toast('Guardado ✓');return save()}
   else if(a==='demo'){
@@ -968,6 +980,7 @@ if(window.matchMedia){const mq=window.matchMedia('(max-width:760px)');(mq.addEve
     await loadCatalog();
     await loadOrders();
     sbStatus='online';sbLastError='';
+    {const tp=new URLSearchParams(location.search).get('t');if(tp&&S.biz.some(b=>b.id===tp)){fb=tp;fc='all'}}
   }catch(e){sbStatus='error';sbLastError=(e&&e.message)||String(e)}
   render();
   fnCall('status').then(r=>{needsSetup=!!r.needs_setup;render(true)});
