@@ -177,7 +177,7 @@ const catsOf=id=>{const b=S.biz.find(x=>x.id===id);return uniqCI([...((b&&b.cats
 const allCats=()=>uniqCI(S.biz.flatMap(b=>catsOf(b.id)));
 const catOpts=(id,sel)=>{const l=catsOf(id);if(!l.some(c=>c.toLowerCase()==='general'))l.unshift('General');const cur=String(sel||'General');if(!l.some(c=>c.toLowerCase()===cur.toLowerCase()))l.push(cur);return l.map(c=>`<option value="${esc(c)}" ${cur.toLowerCase()===c.toLowerCase()?'selected':''}>${esc(c)}</option>`).join('')};
 const IMG_FN=SUPABASE_URL+'/functions/v1/smc-images';
-let isr=[],isq='',isBusy=false,isMsg='';
+let isr=[],isq='',isBusy=false,isMsg='',isMode='libre';
 async function imgFn(body){
   const c=await ensureSb();const {data}=await c.auth.getSession();
   if(!data||!data.session)throw new Error('Inicia sesión para buscar fotos');
@@ -186,16 +186,17 @@ async function imgFn(body){
 function drawIs(){
   const w=document.getElementById('isw');if(!w)return;
   const g='https://www.google.com/search?tbm=isch&q='+encodeURIComponent((isq||'')+' producto');
-  const cards=isr.map((r,i)=>`<div class="isc"><img src="${esc(r.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer"><div class="t">${esc(r.title)}</div><div class="mu" style="font-size:11px">${esc(r.source)}${r.license?' · '+esc(r.license):''}</div><button type="button" class="btn sm" data-a="ispick" data-v="${i}">Usar esta foto</button></div>`).join('');
+  const cards=isr.map((r,i)=>`<div class="isc"><img src="${esc(r.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer"><div class="t">${esc(r.title)}</div><div class="mu" style="font-size:11px">${esc(r.source)}${r.license?' · '+esc(r.license):''}</div>${r.link?`<a href="${esc(r.link)}" target="_blank" rel="noopener" style="font-size:12px;color:var(--ac)">Ver origen ↗</a>`:''}<button type="button" class="btn sm" data-a="ispick" data-v="${i}">Usar esta foto</button></div>`).join('');
   w.innerHTML=`<div class="isw"><div class="isbk" data-a="isx"></div><div class="isb"><div class="row"><b>🔎 Buscar foto en internet</b><button type="button" class="btn sec sm" data-a="isx">✕</button></div>
+  <div class="row" style="justify-content:flex-start;gap:6px;margin-top:8px"><button type="button" class="tab ${isMode==='libre'?'on':''}" data-a="ismode" data-v="libre">Fotos libres</button><button type="button" class="tab ${isMode==='google'?'on':''}" data-a="ismode" data-v="google">Google Imágenes</button></div>
   <div class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="isq" value="${esc(isq)}" placeholder="Ej: pantalón de mezclilla azul" style="margin:0;flex:1;min-width:0" autocomplete="off"><button type="button" class="btn" data-a="isgo">Buscar</button></div>
   ${isBusy?'<p class="mu">⏳ Buscando…</p>':''}${isMsg?`<p class="mu">${esc(isMsg)}</p>`:''}
   ${cards?`<div class="isg">${cards}</div>`:''}
   <div class="note" style="margin-top:12px"><b>¿No aparece lo que buscas?</b><br><a href="${esc(g)}" target="_blank" rel="noopener" style="color:var(--ac)">Abrir Google Imágenes ↗</a><br><span class="mu">Mantén presionada la foto → Copiar imagen → vuelve aquí y toca “📋 Pegar imagen”.</span></div>
-  <p class="mu" style="font-size:12px">Fotos de Open Food Facts y Openverse (licencias que permiten uso comercial). Si la licencia pide crédito, se agrega a la descripción del producto. Usa solo fotos que tengas derecho a publicar.</p></div></div>`;
+  ${isMode==='google'?'<p class="mu" style="font-size:12px">Las fotos de Google Imágenes pertenecen a quien las publicó. Úsalas solo si tienes permiso (por ejemplo, del fabricante o del proveedor del producto). Toca “Ver origen” para ver de qué página viene cada foto.</p>':'<p class="mu" style="font-size:12px">Fotos de Open Food Facts y Openverse (licencias que permiten uso comercial). Si la licencia pide crédito, se agrega a la descripción del producto.</p>'}</div></div>`;
 }
 function openIs(){
-  isq=(($('#pn')&&$('#pn').value)||'').trim();isr=[];isMsg='';isBusy=false;
+  isq=(($('#pn')&&$('#pn').value)||'').trim();isr=[];isMsg='';isBusy=false;isMode='libre';
   let w=document.getElementById('isw');if(!w){w=document.createElement('div');w.id='isw';document.body.appendChild(w)}
   drawIs();if(isq.length>=2)runIs();else{const i=document.getElementById('isq');if(i)i.focus()}
 }
@@ -205,9 +206,10 @@ async function runIs(){
   if(isq.length<2){isMsg='Escribe al menos 2 letras';drawIs();return}
   isBusy=true;isMsg='';isr=[];drawIs();
   try{
-    const res=await imgFn({action:'search',q:isq});
+    const res=await imgFn({action:'search',q:isq,engine:isMode});
     const d=await res.json();
     if(!res.ok)throw new Error(d.error||'No se pudo buscar');
+    if(d.needs_key){isMsg='Google Imágenes todavía no está activado en esta tienda. Avísale al administrador; mientras tanto usa “Fotos libres”.';isBusy=false;drawIs();return}
     isr=d.results||[];if(!isr.length)isMsg='No encontré fotos para “'+isq+'”. Prueba con otras palabras (por ejemplo en singular o con la marca) o usa Google Imágenes.';
   }catch(e){isMsg=(e&&e.message)||'No se pudo buscar'}
   isBusy=false;drawIs();
@@ -216,10 +218,13 @@ async function pickIs(i){
   const r=isr[i];if(!r)return;
   isMsg='Descargando la foto…';drawIs();
   try{
-    let res=await imgFn({action:'image',url:r.full});
-    if(!res.ok&&r.orig)res=await imgFn({action:'image',url:r.orig});
-    if(!res.ok)throw new Error('No se pudo descargar la foto, prueba con otra');
-    const blob=await res.blob();
+    let blob=null;
+    if(r.google&&r.orig){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),8000);const rr=await fetch(r.orig,{mode:'cors',signal:ac.signal});clearTimeout(tm);if(rr.ok){const bb=await rr.blob();if(/^image\//.test(bb.type)&&bb.size<6e6)blob=bb}}catch(e){}}
+    for(const u of (r.google?[r.orig,r.full]:[r.full,r.orig])){
+      if(blob||!u)continue;
+      try{const res=await imgFn({action:'image',url:u});if(res.ok){const bb=await res.blob();if(/^image\//.test(bb.type))blob=bb}}catch(e){}
+    }
+    if(!blob)throw new Error('No se pudo descargar la foto, prueba con otra');
     const ext=(blob.type.split('/')[1]||'jpg').replace('jpeg','jpg').replace('+xml','');
     const nm=String(r.title||'producto').replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim()||'producto';
     const f=new File([blob],nm+'.'+ext,{type:blob.type||'image/jpeg'});
@@ -817,6 +822,7 @@ document.addEventListener('click',async e=>{
   else if(a==='acccp')return copyText(accText(acc),'Mensaje copiado ✓');
   else if(a==='accx'){acc=null}
   else if(a==='chpw'){const np=val('npw');if(np.length<8){toast('La contraseña debe tener al menos 8 caracteres');return}const c0=await ensureSb();const {error}=await c0.auth.updateUser({password:np});if(error){toast(error.message);return}const el=$('#npw');if(el)el.value='';toast('Contraseña cambiada ✓');return}
+  else if(a==='ismode'){const el=document.getElementById('isq');if(el)isq=el.value.trim();isMode=v;isr=[];isBusy=false;isMsg=v==='google'?'Escribe qué buscas y toca Buscar para ver resultados de Google.':'';drawIs();if(v==='libre'&&isq.length>=2)runIs();return}
   else if(a==='isopen'){openIs();return}
   else if(a==='isx'){closeIs();return}
   else if(a==='isgo'){runIs();return}
