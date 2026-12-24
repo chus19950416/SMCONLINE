@@ -564,6 +564,12 @@ async function imgFn(body){
   if(!data||!data.session)throw new Error('Inicia sesión para buscar fotos');
   return fetch(IMG_FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,Authorization:'Bearer '+data.session.access_token},body:JSON.stringify(body)});
 }
+const imgSearch=async(q,engine)=>{
+  if(engine!=='google')return imgFn({action:'search',q,engine});
+  const c=await ensureSb();const {data}=await c.auth.getSession();
+  if(!data||!data.session)throw new Error('Inicia sesión para buscar fotos');
+  return fetch(SUPABASE_URL+'/functions/v1/smc-google',{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,Authorization:'Bearer '+data.session.access_token},body:JSON.stringify({q})});
+};
 function drawIs(){
   const w=document.getElementById('isw');if(!w)return;
   const g='https://www.google.com/search?tbm=isch&q='+encodeURIComponent((isq||'')+' producto');
@@ -577,7 +583,7 @@ function drawIs(){
   ${isMode==='google'?'<p class="mu" style="font-size:12px">Las fotos de Google Imágenes pertenecen a quien las publicó. Úsalas solo si tienes permiso (por ejemplo, del fabricante o del proveedor del producto). Toca “Ver origen” para ver de qué página viene cada foto.</p>':'<p class="mu" style="font-size:12px">Fotos de Open Food Facts y Openverse (licencias que permiten uso comercial). Si la licencia pide crédito, se agrega a la descripción del producto.</p>'}</div></div>`;
 }
 function openIs(){
-  isq=(($('#pn')&&$('#pn').value)||'').trim();isr=[];isMsg='';isBusy=false;isMode='libre';
+  isq=(($('#pn')&&$('#pn').value)||'').trim();isr=[];isMsg='';isBusy=false;isMode='google';
   let w=document.getElementById('isw');if(!w){w=document.createElement('div');w.id='isw';document.body.appendChild(w)}
   drawIs();if(isq.length>=2)runIs();else{const i=document.getElementById('isq');if(i)i.focus()}
 }
@@ -587,7 +593,7 @@ async function runIs(){
   if(isq.length<2){isMsg='Escribe al menos 2 letras';drawIs();return}
   isBusy=true;isMsg='';isr=[];drawIs();
   try{
-    const res=await imgFn({action:'search',q:isq,engine:isMode});
+    const res=await imgSearch(isq,isMode);
     const d=await res.json();
     if(!res.ok)throw new Error(d.error||'No se pudo buscar');
     if(d.needs_key){isMsg='Google Imágenes todavía no está activado en esta tienda. Avísale al administrador; mientras tanto usa “Fotos libres”.';isBusy=false;drawIs();return}
@@ -604,35 +610,7 @@ async function isBlob(r){
     }
     return blob;
 }
-let autoSeq=0,autoCredit='';
-async function autoImg(){
-  const el=$('#pn');if(!el)return;
-  const name=el.value.trim(),seq=++autoSeq;
-  const free=()=>!pimgs.length||(pimgs.length===1&&pimgs[0].auto);
-  if(name.length<3||!free())return;
-  const still=()=>seq===autoSeq&&$('#pn')===el&&el.value.trim()===name&&free();
-  try{
-    toast('Buscando foto…');
-    const res=await imgFn({action:'search',q:name,engine:'libre'});
-    const d=await res.json();
-    if(!res.ok||!still())return;
-    for(const r of (d.results||[]).slice(0,3)){
-      const blob=await isBlob(r);
-      if(!still())return;
-      if(!blob)continue;
-      const pd=$('#pd');
-      if(pd&&autoCredit){pd.value=pd.value.replace(' · '+autoCredit,'').replace(autoCredit,'');autoCredit=''}
-      pimgs=[];resetAiDraft('');
-      await addImgs([new File([blob],'foto.jpg',{type:blob.type})],true);
-      if(pimgs[0])pimgs[0].auto=true;
-      if(r.credit&&pd&&!pd.value.includes(r.credit)){pd.value=(pd.value?pd.value+' · ':'')+r.credit;autoCredit=r.credit}
-      toast('Revisa la foto. Si no es, quítala con ✕');
-      return;
-    }
-    toast('No encontré foto, agrégala tú');
-  }catch(e){}
-}
-document.addEventListener('change',e=>{if(e.target.id==='pn')autoImg()});
+document.addEventListener('change',e=>{if(e.target.id==='pn'&&e.target.value.trim().length>=3&&!pimgs.length&&!document.getElementById('isw'))openIs()});
 async function pickIs(i){
   const r=isr[i];if(!r)return;
   isMsg='Descargando la foto…';drawIs();
@@ -1334,7 +1312,7 @@ let aiDraft = {
   enhanced: '',
   opts: {
     rmBg: true,
-    whiteBg: false,
+    whiteBg: true,
     tol: 38
   }
 };
@@ -1345,7 +1323,7 @@ function resetAiDraft(imgUrl){
     enhanced: '',
     opts: {
       rmBg: true,
-      whiteBg: false,
+      whiteBg: true,
       tol: 38
     }
   };
