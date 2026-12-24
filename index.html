@@ -595,16 +595,49 @@ async function runIs(){
   }catch(e){isMsg=(e&&e.message)||'No se pudo buscar'}
   isBusy=false;drawIs();
 }
-async function pickIs(i){
-  const r=isr[i];if(!r)return;
-  isMsg='Descargando la foto…';drawIs();
-  try{
+async function isBlob(r){
     let blob=null;
     if(r.google&&r.orig){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),8000);const rr=await fetch(r.orig,{mode:'cors',signal:ac.signal});clearTimeout(tm);if(rr.ok){const bb=await rr.blob();if(/^image\//.test(bb.type)&&bb.size<6e6)blob=bb}}catch(e){}}
     for(const u of (r.google?[r.orig,r.full]:[r.full,r.orig])){
       if(blob||!u)continue;
       try{const res=await imgFn({action:'image',url:u});if(res.ok){const bb=await res.blob();if(/^image\//.test(bb.type))blob=bb}}catch(e){}
     }
+    return blob;
+}
+let autoSeq=0,autoCredit='';
+async function autoImg(){
+  const el=$('#pn');if(!el)return;
+  const name=el.value.trim(),seq=++autoSeq;
+  const free=()=>!pimgs.length||(pimgs.length===1&&pimgs[0].auto);
+  if(name.length<3||!free())return;
+  const still=()=>seq===autoSeq&&$('#pn')===el&&el.value.trim()===name&&free();
+  try{
+    toast('Buscando foto…');
+    const res=await imgFn({action:'search',q:name,engine:'libre'});
+    const d=await res.json();
+    if(!res.ok||!still())return;
+    for(const r of (d.results||[]).slice(0,3)){
+      const blob=await isBlob(r);
+      if(!still())return;
+      if(!blob)continue;
+      const pd=$('#pd');
+      if(pd&&autoCredit){pd.value=pd.value.replace(' · '+autoCredit,'').replace(autoCredit,'');autoCredit=''}
+      pimgs=[];resetAiDraft('');
+      await addImgs([new File([blob],'foto.jpg',{type:blob.type})],true);
+      if(pimgs[0])pimgs[0].auto=true;
+      if(r.credit&&pd&&!pd.value.includes(r.credit)){pd.value=(pd.value?pd.value+' · ':'')+r.credit;autoCredit=r.credit}
+      toast('Revisa la foto. Si no es, quítala con ✕');
+      return;
+    }
+    toast('No encontré foto, agrégala tú');
+  }catch(e){}
+}
+document.addEventListener('change',e=>{if(e.target.id==='pn')autoImg()});
+async function pickIs(i){
+  const r=isr[i];if(!r)return;
+  isMsg='Descargando la foto…';drawIs();
+  try{
+    const blob=await isBlob(r);
     if(!blob)throw new Error('No se pudo descargar la foto, prueba con otra');
     const ext=(blob.type.split('/')[1]||'jpg').replace('jpeg','jpg').replace('+xml','');
     const nm=String(r.title||'producto').replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim()||'producto';
