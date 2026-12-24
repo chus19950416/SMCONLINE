@@ -572,14 +572,14 @@ const imgSearch=async(q,engine)=>{
 };
 function drawIs(){
   const w=document.getElementById('isw');if(!w)return;
-  const g='https://www.google.com/search?tbm=isch&q='+encodeURIComponent((isq||'')+' producto');
+  const g='https://www.google.com/search?tbm=isch&q='+encodeURIComponent((isq||'')+' fondo blanco');
   const cards=isr.map((r,i)=>`<div class="isc"><img src="${esc(r.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer"><div class="t">${esc(r.title)}</div><div class="mu" style="font-size:11px">${esc(r.source)}${r.license?' · '+esc(r.license):''}</div>${r.link?`<a href="${esc(r.link)}" target="_blank" rel="noopener" style="font-size:12px;color:var(--ac)">Ver origen ↗</a>`:''}<button type="button" class="btn sm" data-a="ispick" data-v="${i}">Usar esta foto</button></div>`).join('');
   w.innerHTML=`<div class="isw"><div class="isbk" data-a="isx"></div><div class="isb"><div class="row"><b>🔎 Buscar foto en internet</b><button type="button" class="btn sec sm" data-a="isx">✕</button></div>
   <div class="row" style="justify-content:flex-start;gap:6px;margin-top:8px"><button type="button" class="tab ${isMode==='libre'?'on':''}" data-a="ismode" data-v="libre">Fotos libres</button><button type="button" class="tab ${isMode==='google'?'on':''}" data-a="ismode" data-v="google">Google Imágenes</button></div>
   <div class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="isq" value="${esc(isq)}" placeholder="Ej: pantalón de mezclilla azul" style="margin:0;flex:1;min-width:0" autocomplete="off"><button type="button" class="btn" data-a="isgo">Buscar</button></div>
+  <div style="display:grid;gap:8px;margin-top:10px"><a class="btn" href="${esc(g)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">1. Abrir Google y copiar la foto</a><button type="button" class="btn sec" data-a="pasteimg">2. 📋 Pegar la foto aquí</button></div>
   ${isBusy?'<p class="mu">⏳ Buscando…</p>':''}${isMsg?`<p class="mu">${esc(isMsg)}</p>`:''}
   ${cards?`<div class="isg">${cards}</div>`:''}
-  <div class="note" style="margin-top:12px"><b>¿No aparece lo que buscas?</b><br><a href="${esc(g)}" target="_blank" rel="noopener" style="color:var(--ac)">Abrir Google Imágenes ↗</a><br><span class="mu">Mantén presionada la foto → Copiar imagen → vuelve aquí y toca “📋 Pegar imagen”.</span></div>
   ${isMode==='google'?'<p class="mu" style="font-size:12px">Las fotos de Google Imágenes pertenecen a quien las publicó. Úsalas solo si tienes permiso (por ejemplo, del fabricante o del proveedor del producto). Toca “Ver origen” para ver de qué página viene cada foto.</p>':'<p class="mu" style="font-size:12px">Fotos de Open Food Facts y Openverse (licencias que permiten uso comercial). Si la licencia pide crédito, se agrega a la descripción del producto.</p>'}</div></div>`;
 }
 function openIs(){
@@ -592,6 +592,10 @@ async function runIs(){
   const el=document.getElementById('isq');if(el)isq=el.value.trim();
   if(isq.length<2){isMsg='Escribe al menos 2 letras';drawIs();return}
   isBusy=true;isMsg='';isr=[];drawIs();
+  if(isMode==='google'){
+    try{const res=await imgSearch(isq,'google'),d=await res.json();if(res.ok&&d.results&&d.results.length){isr=d.results;isBusy=false;drawIs();return}}catch(e){}
+    isMode='libre';
+  }
   try{
     const res=await imgSearch(isq,isMode);
     const d=await res.json();
@@ -1228,7 +1232,7 @@ document.addEventListener('click',async e=>{
   }
   else if(a==='imgmain'){bakeMain();const it=pimgs.splice(+v,1)[0];if(it){pimgs.unshift(it);resetAiDraft(it.src);if(it.isNew)aiDraft.enhanced=removeBgFast(it.src,aiDraft.opts)}syncImgSlot();syncAiSlot();return}
   else if(a==='imgdel'){const k=+v;pimgs.splice(k,1);if(k===0)resetAiDraft(mainSrc());syncImgSlot();syncAiSlot();return}
-  else if(a==='pasteimg'){try{const its=await navigator.clipboard.read(),fs=[];for(const it of its){const ty=it.types.find(x=>x.startsWith('image/'));if(ty){const b=await it.getType(ty);fs.push(new File([b],'imagen-pegada.'+ty.split('/')[1],{type:ty}))}}if(!fs.length){toast('No hay una imagen copiada');return}await addImgs(fs,true)}catch(err){toast('Tu navegador no deja leer el portapapeles. Usa Ctrl+V.')}return}
+  else if(a==='pasteimg'){try{const its=await navigator.clipboard.read(),fs=[];for(const it of its){const ty=it.types.find(x=>x.startsWith('image/'));if(ty){const b=await it.getType(ty);fs.push(new File([b],'imagen-pegada.'+ty.split('/')[1],{type:ty}))}}if(!fs.length){toast('No hay una imagen copiada');return}await addImgs(fs,true);closeIs()}catch(err){toast('Tu navegador no deja leer el portapapeles. Usa Ctrl+V.')}return}
   else if(a==='pthumb'){pidx=+v;pzoom=false}
   else if(a==='exp')return exportCSV();
   else if(a==='dprod'){const del=S.prods.filter(p=>p.id===v&&!(role==='biz'&&p.biz!==bid));S.prods=S.prods.filter(p=>p.id!==v||(role==='biz'&&p.biz!==bid));await save();if(sbStatus==='online')removeOldImgs(del.flatMap(imgList));return}
