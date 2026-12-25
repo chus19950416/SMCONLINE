@@ -164,6 +164,33 @@ details>summary{cursor:pointer}
 .pbx{background:none;border:0;font-size:18px;color:var(--mu);cursor:pointer;padding:0 6px}
 .pbr{display:flex;align-items:center;gap:8px}.nord{background:none;border:0;color:var(--mu);font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;cursor:pointer;line-height:1.1;flex:none}
 .bgo{flex:1;background:#22c55e;color:#fff;border:0;border-radius:12px;padding:14px 10px;font:inherit;font-size:17px;font-weight:700;cursor:pointer}.bmn{width:44px;height:44px;border-radius:50%;border:0;background:var(--soft);color:var(--tx);font-size:22px;cursor:pointer;flex:none}
+
+.menu{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}.menu .tab{white-space:nowrap}.menu .tab i{font-style:normal;margin-right:4px}.btn.big{display:block;width:100%;margin-bottom:10px}
+</style>
+<style id="tema">
+/* ===== Diseño simple: letras y botones grandes ===== */
+:root{--nav:#1e3a8a!important;--nav2:#1e40af!important;--prim:#1d4ed8}
+body{font-size:17px;line-height:1.5}
+main{padding:16px 12px 48px;max-width:960px}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-bottom:18px}
+.menu .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:82px;margin:0;padding:8px 4px;border:2px solid var(--bd);border-radius:16px;background:var(--card);color:var(--tx);font-weight:700;font-size:15px;cursor:pointer}
+.menu .tab i{font-style:normal;font-size:30px;line-height:1}
+.menu .tab.on{background:var(--prim);border-color:var(--prim);color:#fff}
+.card{border-radius:16px;padding:16px}
+.btn{min-height:48px;padding:10px 20px;border-radius:12px;font-size:17px;background:var(--prim);color:#fff}
+.btn.org{background:#047857;color:#fff}
+.btn.sec{background:var(--soft);color:var(--tx);border:2px solid var(--bd)}
+.btn.red{background:transparent;color:#dc2626;border:2px solid #dc2626}
+.btn.sm{min-height:42px;padding:6px 14px;font-size:15px}
+.btn.big{display:block;width:100%;min-height:60px;margin-bottom:10px;font-size:20px}
+input:not([type=checkbox]):not([type=radio]),select,textarea{min-height:48px;font-size:17px;border-radius:12px}
+input[type=checkbox],input[type=radio]{width:22px;height:22px}
+label{font-weight:600}
+.qrow{min-height:64px;font-size:18px;margin-bottom:8px}
+h3{font-size:21px;margin:18px 0 8px}
+table{font-size:15px}td,th{padding:10px 8px}
+.stat b{font-size:24px}
+:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -705,7 +732,7 @@ async function loadCatalog(){
     c.from('products').select('*').order('created_at')]);
   for(const r of [st,bz,pr])if(r.error)throw r.error;
   const s=st.data||{};
-  S={set:{name:'EPOS',comm:Number(s.comm==null?8:s.comm),cur:s.cur||'L',dir:s.show_directory!==false},
+  S={set:{name:'EPOS',comm:Number(s.comm==null?8:s.comm),cur:s.cur||'L',dir:s.show_directory!==false,theme:s.theme||'azul'},
      cats:Array.isArray(s.cats)&&s.cats.length?s.cats:['General'],
      biz:(bz.data||[]).map(fromBiz),prods:(pr.data||[]).map(fromProd)};
   S.cats=allCats();
@@ -1032,13 +1059,13 @@ function itemRow(o,i){
   return `<div class="row" style="justify-content:flex-start;gap:8px;margin:5px 0;flex-wrap:nowrap">${th}<span style="min-width:0">${esc(i.n)} × ${nm}<br><span class="mu">${m(i.price)} c/u</span></span></div>`;
 }
 function adminV(){
-  const sc=role==='biz'?bid:null;const T=sc?[['res','Resumen'],['fac','🧾 Facturación'],['prod','Productos'],['inv','🗃️ Inventario'],['cat','🏷️ Categorías'],['ped','Pedidos']]:[['res','🏠 Inicio'],['biz','🏪 Negocios'],['usr','👥 Usuarios'],['prod','📦 Productos'],['cat','🏷️ Categorías'],['ped','🧾 Pedidos'],['aj','⚙️ Configuración']];const OR=orders.filter(o=>!sc||o.biz===sc),SB=S.biz.filter(b=>!sc||b.id===sc),SP=S.prods.filter(p=>!sc||p.biz===sc);
-  let h=(sc?'<h3 style="margin:0 0 8px">🏪 Panel de '+esc((S.biz.find(b=>b.id===sc)||{}).name)+'</h3>':'<h3 style="margin:0 0 8px">⚙️ Módulo de administrador</h3>')+'<div class="chips">'+T.map(([k,l])=>`<button class="tab ${atab===k?'on':''}" data-a="atab" data-v="${k}">${l}</button>`).join('')+'</div>';
+  const sc=role==='biz'?bid:null;const T=sc?[['res','🏠 Inicio'],['fac','🧾 Vender'],['prod','📦 Productos'],['inv','🗃️ Inventario'],['cat','🏷️ Categorías'],['ped','🛒 Pedidos']]:[['res','🏠 Inicio'],['biz','🏪 Negocios'],['usr','👥 Usuarios'],['prod','📦 Productos'],['cat','🏷️ Categorías'],['ped','🧾 Pedidos'],['aj','⚙️ Configuración']];const OR=orders.filter(o=>!sc||o.biz===sc),SB=S.biz.filter(b=>!sc||b.id===sc),SP=S.prods.filter(p=>!sc||p.biz===sc);
+  let h=(sc?'<h3 style="margin:0 0 8px">🏪 Panel de '+esc((S.biz.find(b=>b.id===sc)||{}).name)+'</h3>':'<h3 style="margin:0 0 8px">⚙️ Módulo de administrador</h3>')+'<div class="menu">'+T.map(([k,l])=>`<button type="button" class="tab ${atab===k?'on':''}" data-a="atab" data-v="${k}"><i>${l.split(' ')[0]}</i>${l.slice(l.indexOf(' ')+1)}</button>`).join('')+'</div>';
   if(sbStatus==='online')h+='<div class="note" style="border-left-color:var(--ok)">🟢 Conectado a Supabase <button class="btn sec sm" style="margin-left:8px" data-a="sync">Sincronizar ahora</button></div>';
   else if(sbStatus==='connecting')h+='<div class="note">⏳ Conectando con Supabase…</div>';
   else h+=`<div class="note" style="border-left-color:#dc2626">⚠️ Sin sincronizar con Supabase${sbLastError?' ('+esc(sbLastError)+')':''} <button class="btn sec sm" style="margin-left:8px" data-a="sync">Reintentar</button></div>`;
   if(atab==='res'){
-    if(sc)h+=modCards()+dayHtml();
+    if(sc)h+='<button type="button" class="btn big" data-a="atab" data-v="fac">🧾 Hacer una venta</button><button type="button" class="btn sec big" data-a="fb" data-v="'+esc(sc)+'">👁 Ver mi catálogo en línea</button>'+dayHtml();
     if(sc){const b0=S.biz.find(b=>b.id===sc);if(b0)h+=`<div class="card" style="margin-bottom:12px"><b>🔗 Enlace directo a tu tienda</b><div class="mu" style="margin:6px 0;word-break:break-all">${esc(storeUrl(b0.id))}</div><div class="row" style="justify-content:flex-start"><button type="button" class="btn sm" data-a="copystore" data-v="${esc(b0.id)}">Copiar enlace</button><button type="button" class="btn sec sm" data-a="sharestore" data-v="${esc(b0.id)}">📲 Compartir</button></div><div class="mu" style="margin-top:6px">Quien lo abra entra directo al catálogo de tu tienda.</div></div>`;h+=`<div class="card" style="margin-bottom:12px"><b>🔑 Cambiar mi contraseña</b><label>Nueva contraseña (mínimo 8 caracteres)</label><input id="npw" type="password" autocomplete="new-password"><button type="button" class="btn sm" data-a="chpw">Cambiar contraseña</button></div>`}
     if(!sc)h+='<div class="grid" style="margin-bottom:12px">'+[['biz','🏪','Negocios',S.biz.length],['usr','👥','Usuarios',S.biz.filter(b=>b.user).length],['prod','📦','Productos',S.prods.length],['cat','🏷️','Categorías',S.cats.length],['ped','🧾','Pedidos',orders.length],['aj','⚙️','Configuración','']].map(([k,i,t,n])=>`<button class="card qk" data-a="atab" data-v="${k}"><span style="font-size:26px">${i}</span><br><b>${t}</b><div class="mu">${n}</div></button>`).join('')+'</div>';
     const L=OR.filter(o=>o.status!=='cancelado'),v=L.reduce((a,o)=>a+o.total,0),c=L.reduce((a,o)=>a+o.comm,0);
@@ -1098,11 +1125,15 @@ function adminV(){
     }
   }
   if(atab==='aj'){
-    h+=`<div class="card"><label>Tu comisión (%)</label><input id="sc" type="number" step="0.5" value="${esc(S.set.comm)}"><label>Símbolo de moneda (Honduras: L)</label><input id="sm" value="${esc(S.set.cur||'L')}"><label>Cambiar mi contraseña (mínimo 8; vacío = no cambiar)</label><input id="sa" type="password" autocomplete="new-password"><label style="display:flex;gap:8px;align-items:center;color:var(--tx);margin:6px 0"><input type="checkbox" id="sdir" style="width:auto;margin:0" ${S.set.dir===false?'':'checked'}> Mostrar el directorio General (todas las tiendas) en la página principal</label><button class="btn" data-a="sset">Guardar ajustes</button></div><br><div class="card"><b>Datos de ejemplo</b><p class="mu">Agrega 2 negocios de muestra (usuarios espiga y marys). Asígnales contraseña en Negocios → Editar para probar su acceso. Luego bórralos.</p><button class="btn sec" data-a="demo">Cargar ejemplo</button></div>`;
+    h+=`<div class="card"><label>Tema de la página</label><select id="stm">${Object.entries(TEMAS).map(([k,t])=>`<option value="${k}" ${(S.set.theme||'azul')===k?'selected':''}>${t[0]}</option>`).join('')}</select><label>Tu comisión (%)</label><input id="sc" type="number" step="0.5" value="${esc(S.set.comm)}"><label>Símbolo de moneda (Honduras: L)</label><input id="sm" value="${esc(S.set.cur||'L')}"><label>Cambiar mi contraseña (mínimo 8; vacío = no cambiar)</label><input id="sa" type="password" autocomplete="new-password"><label style="display:flex;gap:8px;align-items:center;color:var(--tx);margin:6px 0"><input type="checkbox" id="sdir" style="width:auto;margin:0" ${S.set.dir===false?'':'checked'}> Mostrar el directorio General (todas las tiendas) en la página principal</label><button class="btn" data-a="sset">Guardar ajustes</button></div><br><div class="card"><b>Datos de ejemplo</b><p class="mu">Agrega 2 negocios de muestra (usuarios espiga y marys). Asígnales contraseña en Negocios → Editar para probar su acceso. Luego bórralos.</p><button class="btn sec" data-a="demo">Cargar ejemplo</button></div>`;
   }
   return h;
 }
+const TEMAS={azul:['Sencillo azul','#1d4ed8','#1e3a8a','#1e40af'],verde:['Sencillo verde','#047857','#064e3b','#065f46'],morado:['Sencillo morado','#6d28d9','#3b0764','#4c1d95'],clasico:['Clásico (diseño anterior)']};
+function applyTheme(){const t=TEMAS[S.set.theme]||TEMAS.azul,c=!t[1];document.getElementById('tema').media=c?'not all':'all';
+  ['--prim','--nav','--nav2'].forEach((v,i)=>c?document.documentElement.style.removeProperty(v):document.documentElement.style.setProperty(v,t[i+1],'important'))}
 function render(soft){
+  applyTheme();
   document.title='EPOS';if((view==='admin'&&role!=='admin')||(view==='panel'&&role!=='biz'))view='shop';{const sm=storeMode();if(sm&&fb!==sm){fb=sm;fc='all'}}nav();$('#dr').innerHTML=drawer();
   const a=$('#app'),fo=document.activeElement&&document.activeElement.id;
   if(fo==='q')return;const ae=document.activeElement;if(soft&&view!=='shop'&&view!=='cart'&&ae&&a.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return;
@@ -1334,7 +1365,7 @@ document.addEventListener('click',async e=>{
   else if(a==='invvoid'){const iv=binvView;if(!iv)return;const rs=(prompt('Motivo de la anulación (obligatorio):')||'').trim();if(!rs)return;const c0=await ensureSb();const {error}=await c0.rpc('invoice_void',{p_id:iv.id,p_reason:rs});if(error){toast(error.message);return}try{await loadBilling()}catch(e){}binvView=binv.find(x=>x.id===iv.id)||null;if(binvView)drawInv();else closeInv();toast('Documento anulado')}
   else if(a==='ordfac'){const o=orders.find(x=>x.id===v);if(!o)return;bill.lines=(o.items||[]).map(i=>{const p=S.prods.find(x=>x.id===i.id)||S.prods.find(x=>x.biz===o.biz&&x.name===i.name);return{pid:p?p.id:'',desc:i.name,qty:i.n,price:i.price,tax:(p&&p.tax==='E')?'E':'G'}});bill.order=o.id;bill.tab='fac';atab='fac'}
   else if(a==='toff'){const p=S.prods.find(x=>x.id===v);if(p)p.off=!p.off;return save()}
-  else if(a==='sset'){const np=val('sa').trim();S.set=Object.assign({},S.set,{name:'EPOS',comm:parseFloat(val('sc'))||0,cur:val('sm').trim()||'L',dir:!($('#sdir')&&!$('#sdir').checked)});if(np){if(np.length<8){toast('La contraseña debe tener al menos 8 caracteres');return}const c0=await ensureSb();const {error:pe}=await c0.auth.updateUser({password:np});if(pe){toast(pe.message);return}}toast('Guardado ✓');return save()}
+  else if(a==='sset'){const np=val('sa').trim();S.set=Object.assign({},S.set,{name:'EPOS',comm:parseFloat(val('sc'))||0,cur:val('sm').trim()||'L',dir:!($('#sdir')&&!$('#sdir').checked),theme:val('stm')||'azul'});if(np){if(np.length<8){toast('La contraseña debe tener al menos 8 caracteres');return}const c0=await ensureSb();const {error:pe}=await c0.auth.updateUser({password:np});if(pe){toast(pe.message);return}}const tm=S.set.theme;await save();const c2=await ensureSb();const {error:te}=await c2.from('settings').update({theme:tm}).eq('id','main');S.set.theme=tm;render();toast(te?'El tema no se guardó: ejecuta temas.sql en Supabase':'Guardado ✓');return}
   else if(a==='demo'){
     for(const sb0 of SEED_BIZ){if(!S.biz.some(x=>x.id===sb0.id||x.name===sb0.name)){const nb=JSON.parse(JSON.stringify(sb0));delete nb.user;S.biz.push(nb)}}
     for(const sp0 of SEED_PRODS){if(!S.prods.some(x=>x.id===sp0.id))S.prods.push(JSON.parse(JSON.stringify(sp0)));}
