@@ -275,12 +275,27 @@ function dayHtml(){
   h+=list.length?'<div class="card wrap" style="margin-bottom:12px"><table><tr><th>Número</th><th>Hora</th><th>Cliente</th><th>Total</th><th></th></tr>'+list.map(i=>`<tr${i.status==='anulada'?' style="opacity:.55;text-decoration:line-through"':''}><td>${esc(i.number)}</td><td>${new Date(i.issued_at).toLocaleTimeString('es-HN',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(i.customer_name)}</td><td>${m(i.total)}</td><td><button type="button" class="btn sec sm" data-a="binv" data-v="${esc(i.id)}">Ver</button></td></tr>`).join('')+'</table></div>':'<div class="card" style="margin-bottom:12px">Aún no hay facturas hoy.</div>';
   return h;
 }
+let gastos=[],gastoErr='',cmes='';
+const hoyISO=()=>{const d=new Date();return ym(d)+'-'+String(d.getDate()).padStart(2,'0')};
+const CATG=['Compra de mercadería','Alquiler','Sueldos','Servicios (luz, agua, internet)','Transporte','Impuestos','Otros'];
+function contaHtml(){
+  if(gastoErr)return '<div class="card">No se pudo leer la contabilidad. Ejecuta contabilidad.sql en Supabase. ('+esc(gastoErr)+')</div>';
+  const mes=cmes||ym(new Date()),V=binv.filter(i=>i.status!=='anulada'&&ym(i.issued_at)===mes),G=gastos.filter(x=>x.spent_on.slice(0,7)===mes);
+  const tv=V.reduce((a,i)=>a+Number(i.total),0),tg=G.reduce((a,x)=>a+Number(x.amount),0),u=tv-tg,by={};
+  G.forEach(x=>by[x.category]=(by[x.category]||0)+Number(x.amount));
+  return `<label>Mes</label><input id="cmes" type="month" value="${mes}"><div class="row" style="align-items:stretch"><div class="card stat">Ventas<b>${m(tv)}</b></div><div class="card stat">Gastos<b style="color:#dc2626">${m(tg)}</b></div><div class="card stat">${u<0?'Pérdida':'Ganancia'}<b style="color:${u<0?'#dc2626':'#059669'}">${m(u)}</b></div></div>
+  <div class="card" style="margin:12px 0"><b>➕ Registrar gasto</b><label>Fecha</label><input id="gf" type="date" value="${hoyISO()}"><label>Tipo</label><select id="gc">${CATG.map(c=>`<option>${c}</option>`).join('')}</select><label>Detalle</label><input id="gd" maxlength="120"><label>Monto</label><input id="gm" type="number" min="0.01" step="0.01" inputmode="decimal"><button type="button" class="btn big" data-a="gadd">Guardar gasto</button></div>
+  ${Object.keys(by).length?'<div class="card" style="margin-bottom:12px"><b>Gastos por tipo</b>'+Object.entries(by).map(([k,v])=>`<div class="row"><span>${esc(k)}</span><b>${m(v)}</b></div>`).join('')+'</div>':''}
+  ${G.length?'<div class="card wrap"><table><tr><th>Fecha</th><th>Detalle</th><th>Monto</th><th></th></tr>'+G.map(x=>`<tr><td>${x.spent_on.split('-').reverse().join('/')}</td><td>${esc(x.category)}${x.detail?'<br>'+esc(x.detail):''}</td><td>${m(x.amount)}</td><td><button type="button" class="btn red sm" data-a="gdel" data-v="${esc(x.id)}">Borrar</button></td></tr>`).join('')+'</table></div>':'<div class="card">No hay gastos en este mes.</div>'}`;
+}
+addEventListener('change',e=>{if(e.target.id==='cmes'){cmes=e.target.value;render()}});
 async function loadBilling(){
   if(role!=='biz'){binv=[];bset=null;bcust=[];return}
   const c=await ensureSb();
   const [a,b,d]=await Promise.all([c.from('billing_settings').select('*').maybeSingle(),c.from('invoices').select('*').order('issued_at',{ascending:false}).limit(1000),c.from('customers').select('*').order('name')]);
   bset=a.data||null;binv=b.data||[];
-  const k=await c.from('cash_sessions').select('*').eq('biz',String(bid)).order('opened_at',{ascending:false}).limit(8);cajas=k.data||[];cajaErr=k.error?k.error.message:'';bcust=d.data||[];holds=loadHolds();
+  const k=await c.from('cash_sessions').select('*').eq('biz',String(bid)).order('opened_at',{ascending:false}).limit(8);cajas=k.data||[];cajaErr=k.error?k.error.message:'';
+  const g=await c.from('expenses').select('*').eq('biz',String(bid)).order('spent_on',{ascending:false}).limit(1000);gastos=g.data||[];gastoErr=g.error?g.error.message:'';bcust=d.data||[];holds=loadHolds();
 }
 function landingHtml(){
   return `<div class="hero" style="padding:28px 20px"><h2>Facturación y catálogo en línea para tu negocio</h2><p>Emite facturas, controla tus ventas y comparte tu catálogo con un enlace propio.</p></div><div class="card"><b>¿Ya tienes usuario?</b><p class="mu">Toca ☰ y entra con tu usuario y contraseña.</p><button type="button" class="btn org" data-a="menu">Iniciar sesión</button></div><br><div class="card">${devReq()}</div>`;
@@ -972,7 +987,7 @@ function shop(){
   if(sort==='rel')ps.sort((a,b)=>(b.clicks||0)-(a.clicks||0));
   if(sort==='lo')ps.sort((a,b)=>a.price-b.price);if(sort==='hi')ps.sort((a,b)=>b.price-a.price);
   const cats=['all',...shopCats];const side='<aside>'+(storeMode()?'':'<b>Negocios</b>'+[['all','General'],...bs.map(b=>[b.id,b.emoji+' '+b.name])].map(([id,l])=>`<button class="sl ${fb===id?'on':''}" data-a="fb" data-v="${id}">${esc(l)}</button>`).join('')+'<br>')+'<b>Categorías</b>'+cats.map(c=>`<button class="sl ${fc===c?'on':''}" data-a="fc" data-v="${esc(c)}">${c==='all'?'Todas':esc(c)}</button>`).join('')+`<br><b>Precio máximo (${esc(S.set.cur||'L')})</b><input type="number" data-a="mp" value="${mp||''}" placeholder="Sin límite"></aside>`;
-  let h=fb==='all'&&!q&&!storeMode()?`<div class="hero"><h2>Factura y vende en línea con iPOS</h2><p>Tu sistema de facturación con catálogo propio de productos: recibe pedidos en línea directo a tu WhatsApp.</p><ul style="list-style:none;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 12px;font-weight:600"><li>🧾 Facturas y recibos</li><li>📦 Control de inventario</li><li>📷 Lector de código de barras</li><li>💰 Apertura y cierre de caja</li><li>📅 Ventas del día e historial</li><li>👥 Registro de clientes</li><li>🏷️ Productos y categorías</li><li>🛍️ Catálogo en línea</li><li>🔗 Comparte el enlace de tu tienda</li><li>📲 Pedidos directo a WhatsApp</li></ul></div>`:'';
+  let h=fb==='all'&&!q&&!storeMode()?`<div class="hero"><h2>Factura y vende en línea con iPOS</h2><p>Tu sistema de facturación con catálogo propio de productos: recibe pedidos en línea directo a tu WhatsApp.</p><ul style="list-style:none;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 12px;font-weight:600"><li>🧾 Facturas y recibos</li><li>📒 Contabilidad: gastos y ganancia</li><li>📦 Control de inventario</li><li>📷 Lector de código de barras</li><li>💰 Apertura y cierre de caja</li><li>📅 Ventas del día e historial</li><li>👥 Registro de clientes</li><li>🏷️ Productos y categorías</li><li>🛍️ Catálogo en línea</li><li>🔗 Comparte el enlace de tu tienda</li><li>📲 Pedidos directo a WhatsApp</li></ul></div>`:'';
   if(cb)h+=`<div class="note"><b>${esc(cb.emoji)} ${esc(cb.name)}</b><br>${esc(cb.desc)}<div class="row" style="justify-content:flex-start;margin-top:8px"><button type="button" class="btn sec sm" data-a="copystore" data-v="${esc(cb.id)}">🔗 Copiar enlace</button><button type="button" class="btn sec sm" data-a="sharestore" data-v="${esc(cb.id)}">📲 Compartir</button></div></div>`;
   const railOK=isMob()&&!q&&railMode&&fc!=='all';
   h+='<div class="catbar'+(catOpen?' open':'')+'"><div class="cb-strip">'+cats.map(c=>`<button type="button" class="tab ${fc===c?'on':''}" data-a="fc" data-v="${esc(c)}">${c==='all'?'Todas':esc(c)}</button>`).join('')+'</div><button type="button" class="btn sec sm cb-t" data-a="catopen" aria-label="Mostrar todas las categorías">'+(catOpen?'▴':'▾')+'</button></div>';
@@ -1063,7 +1078,7 @@ function itemRow(o,i){
   return `<div class="row" style="justify-content:flex-start;gap:8px;margin:5px 0;flex-wrap:nowrap">${th}<span style="min-width:0">${esc(i.n)} × ${nm}<br><span class="mu">${m(i.price)} c/u</span></span></div>`;
 }
 function adminV(){
-  const sc=role==='biz'?bid:null;const T=sc?[['res','💰 Caja'],['fac','🧾 Vender'],['prod','📦 Productos'],['inv','🗃️ Inventario'],['cat','🏷️ Categorías'],['ped','🛒 Pedidos'],['aj','⚙️ Configuración']]:[['res','📊 Resumen'],['biz','🏪 Negocios'],['usr','👥 Usuarios'],['prod','📦 Productos'],['cat','🏷️ Categorías'],['ped','🧾 Pedidos'],['aj','⚙️ Configuración']];const OR=orders.filter(o=>!sc||o.biz===sc),SB=S.biz.filter(b=>!sc||b.id===sc),SP=S.prods.filter(p=>!sc||p.biz===sc);
+  const sc=role==='biz'?bid:null;const T=sc?[['res','💰 Caja'],['fac','🧾 Vender'],['prod','📦 Productos'],['inv','🗃️ Inventario'],['cat','🏷️ Categorías'],['ped','🛒 Pedidos'],['con','📒 Contabilidad'],['aj','⚙️ Configuración']]:[['res','📊 Resumen'],['biz','🏪 Negocios'],['usr','👥 Usuarios'],['prod','📦 Productos'],['cat','🏷️ Categorías'],['ped','🧾 Pedidos'],['aj','⚙️ Configuración']];const OR=orders.filter(o=>!sc||o.biz===sc),SB=S.biz.filter(b=>!sc||b.id===sc),SP=S.prods.filter(p=>!sc||p.biz===sc);
   let h=(sc?'<h3 style="margin:0 0 8px">🏪 Panel de '+esc((S.biz.find(b=>b.id===sc)||{}).name)+'</h3>':'<h3 style="margin:0 0 8px">⚙️ Módulo de administrador</h3>')+(atab!=='menu'?'<button type="button" class="btn sec big" data-a="atab" data-v="menu">⬅ Menú</button><h3>'+((T.find(x=>x[0]===atab)||[])[1]||'')+'</h3>':'<div class="menu">'+T.map(([k,l])=>`<button type="button" class="tab ${atab===k?'on':''}" data-a="atab" data-v="${k}"><i>${l.split(' ')[0]}</i>${l.slice(l.indexOf(' ')+1)}</button>`).join('')+(sc?'<button type="button" class="tab" data-a="fb" data-v="'+esc(sc)+'"><i>🏬</i>Mi tienda</button>':'')+'</div>');
   if(sbStatus==='online')h+=atab!=='aj'?'':'<div class="note" style="border-left-color:var(--ok)">🟢 Conectado a Supabase <button class="btn sec sm" style="margin-left:8px" data-a="sync">Sincronizar ahora</button></div>';
   else if(atab!=='aj'){}
@@ -1129,6 +1144,7 @@ function adminV(){
       h+='<p class="mu">Estas categorías son solo de esta tienda. En la pestaña General de la tienda se ven las de todas. Al borrar una categoría, sus productos pasan a "General".</p>';
     }
   }
+  if(sc&&atab==='con')h+=contaHtml();
   if(atab==='aj'&&!sc){
     h+=`<div class="card"><label>Tema de la página</label><select id="stm">${Object.entries(TEMAS).map(([k,t])=>`<option value="${k}" ${(S.set.theme||'azul')===k?'selected':''}>${t[0]}</option>`).join('')}</select><label>Tu comisión (%)</label><input id="sc" type="number" step="0.5" value="${esc(S.set.comm)}"><label>Símbolo de moneda (Honduras: L)</label><input id="sm" value="${esc(S.set.cur||'L')}"><label>Cambiar mi contraseña (mínimo 8; vacío = no cambiar)</label><input id="sa" type="password" autocomplete="new-password"><label style="display:flex;gap:8px;align-items:center;color:var(--tx);margin:6px 0"><input type="checkbox" id="sdir" style="width:auto;margin:0" ${S.set.dir===false?'':'checked'}> Mostrar el directorio General (todas las tiendas) en la página principal</label><button class="btn" data-a="sset">Guardar ajustes</button></div><br><div class="card"><b>Datos de ejemplo</b><p class="mu">Agrega 2 negocios de muestra (usuarios espiga y marys). Asígnales contraseña en Negocios → Editar para probar su acceso. Luego bórralos.</p><button class="btn sec" data-a="demo">Cargar ejemplo</button></div>`;
   }
@@ -1364,6 +1380,10 @@ document.addEventListener('click',async e=>{
       r=await c1.from('cash_sessions').update({closed_at:new Date().toISOString(),expected:Math.round((Number(o.opening)+cashSince(o.opened_at))*100)/100,counted:n}).eq('id',o.id)}
     if(r.error){toast('No se pudo guardar: '+r.error.message);return}
     await loadBilling();toast(a==='cjopen'?'Caja abierta ✓':'Caja cerrada ✓');render()}
+  else if(a==='gadd'){const n=parseFloat(val('gm')),f=val('gf');if(!(n>0)||!f){toast('Escribe la fecha y el monto');return}
+    const c1=await ensureSb();const {error}=await c1.from('expenses').insert({biz:String(bid),spent_on:f,category:val('gc'),detail:val('gd').trim(),amount:n});
+    if(error){toast('No se pudo guardar: '+error.message);return}cmes=f.slice(0,7);await loadBilling();toast('Gasto guardado ✓');render()}
+  else if(a==='gdel'){if(!confirm('¿Borrar este gasto?'))return;const c1=await ensureSb();const {error}=await c1.from('expenses').delete().eq('id',v);if(error){toast(error.message);return}await loadBilling();render()}
   else if(a==='binv'){const iv=binv.find(x=>x.id===v);if(iv)openInv(iv);return}
   else if(a==='invx'){closeInv();return}
   else if(a==='invprint'){document.body.classList.add('printing');window.print();setTimeout(()=>document.body.classList.remove('printing'),600);return}
