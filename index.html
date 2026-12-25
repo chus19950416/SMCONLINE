@@ -1106,6 +1106,9 @@ function render(soft){
   document.title='EPOS';if((view==='admin'&&role!=='admin')||(view==='panel'&&role!=='biz'))view='shop';{const sm=storeMode();if(sm&&fb!==sm){fb=sm;fc='all'}}nav();$('#dr').innerHTML=drawer();
   const a=$('#app'),fo=document.activeElement&&document.activeElement.id;
   if(fo==='q')return;const ae=document.activeElement;if(soft&&view!=='shop'&&view!=='cart'&&ae&&a.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return;
+  /* no borrar un formulario a medio llenar con las actualizaciones automáticas */
+  if(soft&&view!=='shop'&&view!=='cart'){const pn=document.getElementById('pn');
+    if((pn&&(pn.value||pimgs.length))||[...a.querySelectorAll('input:not([type=file]):not([type=checkbox]):not([type=radio]),textarea')].some(x=>x.value!==x.defaultValue))return}
   a.innerHTML=view==='shop'?shop():view==='prod'?prodV():view==='cart'?cartV():adminV();
   fixCatbar();
 }
@@ -1560,7 +1563,7 @@ function drawer(){
   else{const who=role==='admin'?'Administrador':((S.biz.find(b=>b.id===bid)||{}).name||'Negocio');h+=`<p class="mu">Sesión iniciada como</p><p><b>${esc(who)}</b> <span class="badge">${role==='admin'?'Administrador':'Negocio'}</span></p><button class="btn" style="width:100%" data-a="panel">${role==='admin'?'Ir al módulo de administrador':'Ir a mi panel'}</button><br><br><button class="btn red" style="width:100%" data-a="logout">Cerrar sesión</button>`}
   return h+'</div>';
 }
-if(window.matchMedia){const mq=window.matchMedia('(max-width:760px)');(mq.addEventListener?mq.addEventListener('change',()=>render()):mq.addListener(()=>render()))}
+if(window.matchMedia){const mq=window.matchMedia('(max-width:760px)');(mq.addEventListener?mq.addEventListener('change',()=>render(true)):mq.addListener(()=>render(true)))}
 (async()=>{
   render();
   const c=await ensureSb();
