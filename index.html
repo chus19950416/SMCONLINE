@@ -1609,6 +1609,8 @@ if(window.matchMedia){const mq=window.matchMedia('(max-width:760px)');(mq.addEve
     sbStatus='online';sbLastError='';
     {const tp=new URLSearchParams(location.search).get('t');if(tp&&S.biz.some(b=>b.id===tp)){fb=tp;fc='all';urlStore=tp}}
   }catch(e){sbStatus='error';sbLastError=(e&&e.message)||String(e)}
+  /* con sesión iniciada, la web abre directo en el panel */
+  if(role==='biz'){view='panel';atab='res'}else if(role==='admin'){view='admin';atab='res'}
   render();
   fnCall('status').then(r=>{needsSetup=!!r.needs_setup;render(true)});
   c.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&role!=='visitor'){role='visitor';bid=null;orders=[];view='shop';render()}});
