@@ -602,7 +602,7 @@ document.addEventListener('keydown',e=>{
   else if(t.id==='scm'){e.preventDefault();const b=document.querySelector('[data-a=scok]');if(b)b.click()}
   else if(t.id==='bq'){e.preventDefault();billEnter(t.value.trim())}
 });
-function storeNav(){const b=S.biz.find(x=>x.id===storeMode())||{};return `<button class="lnk ${view==='shop'?'on':''}" data-a="fb" data-v="${esc(storeMode())}">${esc((b.emoji||'🏪')+' '+(b.name||'Mi tienda'))}</button>`+(role==='biz'?`<button class="lnk ${view==='panel'?'on':''}" data-a="panel">🧾 Mi panel</button>`:'')}
+function storeNav(){const b=S.biz.find(x=>x.id===storeMode())||{};return (role==='biz'?'':`<button class="lnk ${view==='shop'?'on':''}" data-a="fb" data-v="${esc(storeMode())}">${esc((b.emoji||'🏪')+' '+(b.name||'Mi tienda'))}</button>`)+(role==='biz'?`<button class="lnk ${view==='panel'?'on':''}" data-a="panel">🧾 Mi panel</button>`:'')}
 const IMG_FN=SUPABASE_URL+'/functions/v1/smc-images';
 let isr=[],isq='',isBusy=false,isMsg='',isMode='libre';
 async function imgFn(body){
@@ -1060,7 +1060,7 @@ function itemRow(o,i){
 }
 function adminV(){
   const sc=role==='biz'?bid:null;const T=sc?[['res','🏠 Inicio'],['fac','🧾 Vender'],['prod','📦 Productos'],['inv','🗃️ Inventario'],['cat','🏷️ Categorías'],['ped','🛒 Pedidos'],['aj','⚙️ Configuración']]:[['res','🏠 Inicio'],['biz','🏪 Negocios'],['usr','👥 Usuarios'],['prod','📦 Productos'],['cat','🏷️ Categorías'],['ped','🧾 Pedidos'],['aj','⚙️ Configuración']];const OR=orders.filter(o=>!sc||o.biz===sc),SB=S.biz.filter(b=>!sc||b.id===sc),SP=S.prods.filter(p=>!sc||p.biz===sc);
-  let h=(sc?'<h3 style="margin:0 0 8px">🏪 Panel de '+esc((S.biz.find(b=>b.id===sc)||{}).name)+'</h3>':'<h3 style="margin:0 0 8px">⚙️ Módulo de administrador</h3>')+'<div class="menu">'+T.map(([k,l])=>`<button type="button" class="tab ${atab===k?'on':''}" data-a="atab" data-v="${k}"><i>${l.split(' ')[0]}</i>${l.slice(l.indexOf(' ')+1)}</button>`).join('')+'</div>';
+  let h=(sc?'<h3 style="margin:0 0 8px">🏪 Panel de '+esc((S.biz.find(b=>b.id===sc)||{}).name)+'</h3>':'<h3 style="margin:0 0 8px">⚙️ Módulo de administrador</h3>')+'<div class="menu">'+T.map(([k,l])=>`<button type="button" class="tab ${atab===k?'on':''}" data-a="atab" data-v="${k}"><i>${l.split(' ')[0]}</i>${l.slice(l.indexOf(' ')+1)}</button>`).join('')+(sc?'<button type="button" class="tab" data-a="fb" data-v="'+esc(sc)+'"><i>🏬</i>Mi tienda</button>':'')+'</div>';
   if(sbStatus==='online')h+=atab!=='aj'?'':'<div class="note" style="border-left-color:var(--ok)">🟢 Conectado a Supabase <button class="btn sec sm" style="margin-left:8px" data-a="sync">Sincronizar ahora</button></div>';
   else if(atab!=='aj'){}
   else if(sbStatus==='connecting')h+='<div class="note">⏳ Conectando con Supabase…</div>';
