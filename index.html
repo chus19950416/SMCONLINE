@@ -300,6 +300,40 @@ function contaHtml(){
   ${G.length?'<div class="card wrap"><table><tr><th>Fecha</th><th>Detalle</th><th>Monto</th><th></th></tr>'+G.map(x=>`<tr><td>${x.spent_on.split('-').reverse().join('/')}</td><td>${esc(x.category)}${x.detail?'<br>'+esc(x.detail):''}</td><td>${m(x.amount)}</td><td><button type="button" class="btn red sm" data-a="gdel" data-v="${esc(x.id)}">Borrar</button></td></tr>`).join('')+'</table></div>':'<div class="card">No hay gastos en este mes.</div>'}`;
 }
 addEventListener('change',e=>{if(e.target.id==='cmes'){cmes=e.target.value;render()}});
+/* negocio de prueba: 10 categorías x 5 artículos x 4 presentaciones = 200 productos */
+const DP='delicias-pollo',LB=['1 lb','2 lb','5 lb','10 lb'],ML=['350 ml','600 ml','1.5 L','3 L'],UN=['1 unidad','Paquete x3','Paquete x6','Paquete x12'],GR=['100 g','250 g','500 g','1 kg'];
+const DPL=[
+['Granos básicos',LB,'🍚Arroz:14,🫘Frijoles rojos:22,🌽Maíz:9,🍬Azúcar:15,🌾Harina de trigo:13'],
+['Pollo y carnes',LB,'🍗Muslos de pollo:32,🍗Pechuga de pollo:48,🐔Pollo entero:30,🌭Salchicha de pollo:38,🥓Jamón de pollo:52'],
+['Bebidas',ML,'🥤Refresco de cola:14,🧃Jugo de naranja:16,💧Agua purificada:9,🥤Refresco de uva:13,🧋Té frío:15'],
+['Lácteos y huevos',GR,'🧀Queso:24,🥛Leche en polvo:30,🧈Mantequilla:22,🥣Mantequilla crema:18,🍦Yogur:12'],
+['Enlatados y salsas',UN,'🐟Sardina:22,🐟Atún:26,🍅Pasta de tomate:12,🌶️Chile enlatado:18,🥫Frijoles volteados:20'],
+['Pastas y aceites',UN,'🍝Espagueti:11,🍜Sopa instantánea:13,🛢️Aceite vegetal:45,🥄Manteca:24,🧂Consomé de pollo:8'],
+['Café y desayuno',GR,'☕Café molido:35,🥣Avena:12,🍫Chocolate en polvo:22,🌽Hojuelas de maíz:25,🍯Miel:40'],
+['Snacks y dulces',UN,'🍪Galletas:10,🍟Papitas:12,🍬Caramelos:5,🍫Chocolate:14,🥜Maní:8'],
+['Limpieza del hogar',UN,'🧼Jabón de lavar:14,🧴Detergente:28,🧪Cloro:16,🧽Esponjas:9,🧻Papel higiénico:11'],
+['Higiene personal',UN,'🧼Jabón de baño:18,🧴Champú:42,🪥Cepillo dental:20,🦷Pasta dental:32,🧴Desodorante:48']];
+const dpImg=(e,t,i)=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"><rect width="400" height="400" fill="#fff"/><circle cx="200" cy="165" r="130" fill="hsl(${i*37%360},70%,93%)"/><text x="200" y="215" font-size="140" text-anchor="middle">${e}</text><text x="200" y="345" font-size="28" font-family="sans-serif" font-weight="bold" text-anchor="middle" fill="#222">${t}</text></svg>`);
+function dpData(){const out=[];DPL.forEach(([cat,pres,list],c)=>list.split(',').forEach((it,j)=>{const [a,base]=it.split(':'),e=a.match(/^[^A-Za-zÁÉÍÓÚ]+/)[0],n=a.slice(e.length);
+  pres.forEach((p,k)=>{const img=dpImg(e,n,c*5+j);out.push({id:`dp-${c}-${j}-${k}`,biz:DP,name:n+' '+p,price:Math.round(+base*(pres===UN?[1,2.85,5.6,11]:pres===LB?[1,1.95,4.7,9.2]:pres===ML?[1,1.5,2.6,4.2]:[1,2.3,4.4,8.5])[k]),cat,desc:'Producto de prueba',emoji:e,img,imgs:[img],off:false,visible:true,track:false})})}));return out}
+const dpCard=()=>`<div class="card"><b>🍗 Negocio de prueba: Delicias del Pollo</b><p class="mu">Abarrotería con 200 productos, con precio e ilustración.</p>${S.biz.some(b=>b.id===DP)?'<button type="button" class="btn red" data-a="dpdel">🗑️ Eliminar prueba</button>':'<button type="button" class="btn" data-a="dpload">Cargar prueba</button>'}</div>`;
+let dpBusy=false;
+async function dpRun(load){
+  if(role!=='admin'||dpBusy)return;
+  if(!load&&!confirm('¿Eliminar Delicias del Pollo y todos sus productos?'))return;
+  dpBusy=true;toast(load?'Cargando 200 productos…':'Eliminando…');
+  try{
+    const bz=S.biz.find(b=>b.id===DP);
+    if(load){
+      if(!bz)S.biz.push({id:DP,name:'Delicias del Pollo',emoji:'🍗',desc:'Tienda de abarrotería (negocio de prueba)',phone:'',cats:DPL.map(x=>x[0])});
+      const have=new Set(S.prods.map(p=>p.id));S.prods.push(...dpData().filter(p=>!have.has(p.id)));
+    }else{
+      if(bz&&bz.user){const r=await fnCall('delete_user',{biz:DP});if(r.error){toast(r.error);return}}
+      S.biz=S.biz.filter(b=>b.id!==DP);S.prods=S.prods.filter(p=>p.biz!==DP);
+    }
+    await save();if(sbStatus==='online')toast(load?'Negocio de prueba cargado ✓':'Negocio de prueba eliminado ✓');
+  }finally{dpBusy=false;render()}
+}
 async function loadBilling(){
   if(role!=='biz'){binv=[];bset=null;bcust=[];return}
   const c=await ensureSb();
@@ -939,7 +973,7 @@ async function uploadImgs(biz,pid){
   for(let k=0;k<pimgs.length;k++){
     let src=pimgs[k].src,isNew=pimgs[k].isNew;
     if(k===0&&aiDraft.enhanced){src=aiDraft.enhanced;isNew=true}
-    if(!src.startsWith('data:image/')){out.push(src);continue}
+    if(!src.startsWith('data:image/')||src.startsWith('data:image/svg')){out.push(src);continue}
     const blob=dataUrlToBlob(src),ext=blob.type==='image/png'?'png':blob.type==='image/webp'?'webp':'jpg';
     const path=biz+'/'+pid+'-'+Date.now().toString(36)+k+'.'+ext;
     const {error}=await c.storage.from('product-images').upload(path,blob,{contentType:blob.type,upsert:false});
@@ -1189,6 +1223,7 @@ function adminV(){
   if(sc&&atab==='con')h+=contaHtml();
   if(sc&&atab==='aj')h+=`<div class="card row" style="margin-bottom:10px"><span><b>Importar / exportar</b><br><span class="mu">Archivo CSV (se abre en Excel). Columnas: nombre, precio, categoria, descripcion, agotado, imagen${sc?'':', negocio'}.</span></span><span><button class="btn sec sm" data-a="exp">Exportar</button> <label class="btn sec sm" style="display:inline-block;cursor:pointer">Importar<input type="file" id="imf" data-a="imp" accept=".csv,text/csv,text/plain" style="display:none"></label></span></div>`;
   if(atab==='aj'&&!sc){
+    h+=dpCard();
     h+=`<div class="card row" style="margin-bottom:10px"><span><b>Importar / exportar</b><br><span class="mu">Archivo CSV (se abre en Excel). Columnas: nombre, precio, categoria, descripcion, agotado, imagen${sc?'':', negocio'}.</span></span><span><button class="btn sec sm" data-a="exp">Exportar</button> <label class="btn sec sm" style="display:inline-block;cursor:pointer">Importar<input type="file" id="imf" data-a="imp" accept=".csv,text/csv,text/plain" style="display:none"></label></span></div>`;
     h+=`<div class="card"><label>Tema de la página</label><select id="stm">${Object.entries(TEMAS).map(([k,t])=>`<option value="${k}" ${(S.set.theme||'azul')===k?'selected':''}>${t[0]}</option>`).join('')}</select><label>Tu comisión (%)</label><input id="sc" type="number" step="0.5" value="${esc(S.set.comm)}"><label>Símbolo de moneda (Honduras: L)</label><input id="sm" value="${esc(S.set.cur||'L')}"><label>Cambiar mi contraseña (mínimo 8; vacío = no cambiar)</label><input id="sa" type="password" autocomplete="new-password"><label style="display:flex;gap:8px;align-items:center;color:var(--tx);margin:6px 0"><input type="checkbox" id="sdir" style="width:auto;margin:0" ${S.set.dir===false?'':'checked'}> Mostrar el directorio General (todas las tiendas) en la página principal</label><button class="btn" data-a="sset">Guardar ajustes</button></div><br><div class="card"><b>Datos de ejemplo</b><p class="mu">Agrega 2 negocios de muestra (usuarios espiga y marys). Asígnales contraseña en Negocios → Editar para probar su acceso. Luego bórralos.</p><button class="btn sec" data-a="demo">Cargar ejemplo</button></div>`;
   }
@@ -1461,6 +1496,7 @@ document.addEventListener('click',async e=>{
     orders=orders.filter(o=>String(o.id)!==String(v));toast('Pedido borrado ✓');render()}
   else if(a==='invdel'){const p=S.prods.find(x=>x.id===v&&x.biz===bid);if(!p||!confirm('¿Eliminar "'+p.name+'"? No se puede deshacer.'))return;
     S.prods=S.prods.filter(x=>x!==p);await save();if(sbStatus==='online')toast('Producto eliminado ✓');render()}
+  else if(a==='dpload'||a==='dpdel'){await dpRun(a==='dpload')}
   else if(a==='binv'){const iv=binv.find(x=>x.id===v);if(iv)openInv(iv);return}
   else if(a==='invx'){closeInv();return}
   else if(a==='invprint'){document.body.classList.add('printing');window.print();setTimeout(()=>document.body.classList.remove('printing'),600);return}
