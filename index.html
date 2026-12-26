@@ -491,9 +491,38 @@ function invDocHtml(v){
 }
 function drawInv(){
   const w=document.getElementById('invw');if(!w||!binvView)return;const v=binvView;
-  w.innerHTML=`<div class="isw"><div class="isbk no-print" data-a="invx"></div><div class="isb"><div class="row no-print" style="margin-bottom:8px"><b>${v.doc_type==='factura'?'Factura':'Recibo'} ${esc(v.number)}</b><button type="button" class="btn sec sm" data-a="invx">✕</button></div>${invDocHtml(v)}<div class="row no-print" style="justify-content:flex-start;margin-top:10px"><button type="button" class="btn sm" data-a="invprint">🖨️ Imprimir / PDF</button><button type="button" class="btn sm" style="background:var(--ok);color:#fff" data-a="invwa">📲 WhatsApp</button>${v.status==='emitida'?'<button type="button" class="btn red sm" data-a="invvoid">Anular</button>':''}</div></div></div>`;
+  w.innerHTML=`<div class="isw"><div class="isbk no-print" data-a="invx"></div><div class="isb"><div class="row no-print" style="margin-bottom:8px"><b>${v.doc_type==='factura'?'Factura':'Recibo'} ${esc(v.number)}</b><button type="button" class="btn sec sm" data-a="invx">✕</button></div>${invDocHtml(v)}<div class="row no-print" style="justify-content:flex-start;margin-top:10px"><button type="button" class="btn sm" data-a="invprint">🖨️ Imprimir / PDF</button><button type="button" class="btn sm" style="background:var(--ok);color:#fff" data-a="invwa">📲 Enviar PDF por WhatsApp</button>${v.status==='emitida'?'<button type="button" class="btn red sm" data-a="invvoid">Anular</button>':''}</div></div></div>`;
 }
-function openInv(v){binvView=v;let w=document.getElementById('invw');if(!w){w=document.createElement('div');w.id='invw';document.body.appendChild(w)}drawInv()}
+/* factura en PDF, con la hoja del tamaño de la factura */
+const libs={};
+const loadJs=u=>libs[u]||(libs[u]=new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=()=>{delete libs[u];e.remove();no(new Error('Sin internet para crear el PDF'))};document.head.appendChild(e)}));
+let invPdf=null;
+async function makePdf(v){
+  await Promise.all([loadJs('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'),loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')]);
+  const el=document.getElementById('invdoc');if(!el)throw new Error('Abre la factura de nuevo');
+  const cv=await html2canvas(el,{scale:3,backgroundColor:'#ffffff',onclone:d=>{const x=d.getElementById('invdoc');x.style.width=x.style.maxWidth='380px';x.style.borderRadius='0';x.style.margin='0'}});
+  const w=80,h=w*cv.height/cv.width,pdf=new window.jspdf.jsPDF({unit:'mm',format:[w,h],orientation:h>=w?'p':'l'});
+  pdf.addImage(cv.toDataURL('image/jpeg',.95),'JPEG',0,0,w,h);
+  return new File([pdf.output('blob')],(v.doc_type==='factura'?'Factura-':'Recibo-')+String(v.number).replace(/[^\w-]/g,'')+'.pdf',{type:'application/pdf'});
+}
+/* se prepara al abrir la factura para que compartir sea inmediato */
+function prepPdf(v){const p={key:v.number+v.status,file:null};invPdf=p;p.job=makePdf(v).then(f=>p.file=f);p.job.catch(()=>{})}
+async function waPdf(){
+  const v=binvView;if(!v)return;
+  try{
+    if(!invPdf||invPdf.key!==v.number+v.status)prepPdf(v);
+    let f=invPdf.file;
+    if(!f){toast('Preparando PDF…');try{f=await invPdf.job}catch(e){invPdf=null;throw e}}
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}
+    const u=URL.createObjectURL(f),l=document.createElement('a');l.href=u;l.download=f.name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
+    const tel=String(v.customer_phone||'').replace(/\D/g,'');
+    window.open('https://wa.me/'+tel,'_blank');toast('PDF descargado: adjúntalo en el chat de WhatsApp');
+  }catch(e){
+    if(e.name==='AbortError')return;
+    toast(e.name==='NotAllowedError'?'El PDF ya está listo: toca WhatsApp otra vez':(e.message||'No se pudo crear el PDF'));
+  }
+}
+function openInv(v){binvView=v;let w=document.getElementById('invw');if(!w){w=document.createElement('div');w.id='invw';document.body.appendChild(w)}drawInv();prepPdf(v)}
 function closeInv(){const w=document.getElementById('invw');if(w)w.remove();binvView=null;document.body.classList.remove('printing')}
 async function bemit(){
   if(billBusy)return;
@@ -1432,7 +1461,7 @@ document.addEventListener('click',async e=>{
   else if(a==='binv'){const iv=binv.find(x=>x.id===v);if(iv)openInv(iv);return}
   else if(a==='invx'){closeInv();return}
   else if(a==='invprint'){document.body.classList.add('printing');window.print();setTimeout(()=>document.body.classList.remove('printing'),600);return}
-  else if(a==='invwa'){const iv=binvView;if(!iv)return;const d0=String(iv.customer_phone||'').replace(/\D/g,''),is=iv.issuer||{};const tx=(iv.doc_type==='factura'?'Factura ':'Recibo ')+iv.number+'\n'+(is.trade_name||is.legal_name||'')+'\nTotal: '+m(iv.total)+'\n'+(is.footer||'Gracias por su compra');window.open('https://wa.me/'+d0+'?text='+encodeURIComponent(tx),'_blank','noopener');return}
+  else if(a==='invwa'){await waPdf();return}
   else if(a==='invvoid'){const iv=binvView;if(!iv)return;const rs=(prompt('Motivo de la anulación (obligatorio):')||'').trim();if(!rs)return;const c0=await ensureSb();const {error}=await c0.rpc('invoice_void',{p_id:iv.id,p_reason:rs});if(error){toast(error.message);return}try{await loadBilling()}catch(e){}binvView=binv.find(x=>x.id===iv.id)||null;if(binvView)drawInv();else closeInv();toast('Documento anulado')}
   else if(a==='ordfac'){const o=orders.find(x=>x.id===v);if(!o)return;bill.lines=(o.items||[]).map(i=>{const p=S.prods.find(x=>x.id===i.id)||S.prods.find(x=>x.biz===o.biz&&x.name===i.name);return{pid:p?p.id:'',desc:i.name,qty:i.n,price:i.price,tax:(p&&p.tax==='E')?'E':'G'}});bill.order=o.id;bill.tab='fac';atab='fac'}
   else if(a==='toff'){const p=S.prods.find(x=>x.id===v);if(p)p.off=!p.off;return save()}
