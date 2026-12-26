@@ -178,6 +178,9 @@ body.enpanel #who{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:e
 .xls .num{text-align:right}
 .xls .nom{white-space:normal;min-width:150px}
 .xls .acc .btn{margin-right:4px;min-width:42px;min-height:38px;padding:4px 10px}
+.pbar{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:960px;max-height:80vh;overflow-y:auto;box-shadow:0 -4px 14px rgba(0,0,0,.15)}
+main:has(.pbar){padding-bottom:170px}
+main:has(.pbar .pbd){padding-bottom:380px}
 </style>
 <style id="tema">
 /* ===== Diseño simple: letras y botones grandes ===== */
@@ -399,7 +402,7 @@ function facSale(st){
   <div class="pbar">${bill.openTot?`<div class="pbd"><div id="btot">${facTotHtml(st)}</div><div class="row" style="justify-content:flex-start;gap:6px;margin:8px 0">${[['efectivo','💵 Efectivo'],['tarjeta','💳 Tarjeta'],['transferencia','🏦 Transf.'],['credito','🧾 Crédito']].map(([k,l])=>`<button type="button" class="tab ${bill.pay===k?'on':''}" data-a="bpay2" data-v="${k}">${l}</button>`).join('')}</div>${bill.pay==='efectivo'?`<div class="row" style="flex-wrap:nowrap;gap:8px"><span class="mu">Recibido</span><input id="brec" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(bill.rec||'')}" style="margin:0;width:120px"><span id="bchg">${chgHtml()}</span></div>`:''}</div>`:'<div id="btot" hidden></div>'}
   <div class="ptot"><button type="button" class="pbx" data-a="btotx" title="Ver desglose y forma de pago">${bill.openTot?'⌄':'⌃'}</button><span>Total:</span><b id="bbt">${m(t.total)}</b></div>
   <div class="pbr"><button type="button" class="nord" data-a="bnew"><span style="font-size:20px">🗒️</span><span>Nueva<br>orden${holds.length?' ('+holds.length+')':''}</span></button><button type="button" class="bgo" data-a="bemit">🧾 Facturar</button><button type="button" class="bmn" data-a="bmenu" title="Más opciones">⋮</button></div></div>
-  ${st.fiscal?'':'<div class="mu" style="margin:6px 0 90px">Sin CAI configurado: se emitirá un <b>recibo</b> (no es una factura fiscal).</div>'}`;
+  ${st.fiscal?'':'<div class="mu" style="margin:6px 0">Sin CAI configurado: se emitirá un <b>recibo</b> (no es una factura fiscal).</div>'}`;
 }
 function openCp(){
   openW('cpw',`<div class="isw"><div class="isbk" data-a="cpx"></div><div class="isb"><div class="row"><b>👤 Cliente</b><button type="button" class="btn sec sm" data-a="cpx">✕</button></div><input id="cpq" placeholder="Buscar por nombre, RTN o teléfono" autocomplete="off" style="margin-top:8px"><div id="cpl">${cpList()}</div><div class="note" style="margin-top:10px"><b>＋ Cliente nuevo</b><label>Nombre</label><input id="cpn" autocomplete="off"><label>RTN (opcional)</label><input id="cpr" autocomplete="off"><label>Teléfono (opcional)</label><input id="cpp" inputmode="tel" autocomplete="off"><button type="button" class="btn" data-a="cpnew">Usar este cliente</button></div></div></div>`);
