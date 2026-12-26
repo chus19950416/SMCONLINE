@@ -334,6 +334,12 @@ async function dpRun(load){
     await save();if(sbStatus==='online')toast(load?'Negocio de prueba cargado ✓':'Negocio de prueba eliminado ✓');
   }finally{dpBusy=false;render()}
 }
+/* páginas: solo se dibujan los productos de la página actual */
+function pager(a,p,n){
+  if(n<2)return '';
+  const b=(d,t,off)=>`<button type="button" class="btn sec" data-a="${a}" data-v="${d}" ${off?'disabled style="opacity:.4"':''}>${t}</button>`;
+  return `<div style="display:flex;justify-content:center;align-items:center;gap:10px;margin-top:16px">${b(-1,'‹ Anterior',p<=1)}<b style="white-space:nowrap">${p} / ${n}</b>${b(1,'Siguiente ›',p>=n)}</div>`;
+}
 async function loadBilling(){
   if(role!=='biz'){binv=[];bset=null;bcust=[];return}
   const c=await ensureSb();
@@ -1068,14 +1074,15 @@ function shop(){
   if(cb)h+=`<div class="note"><b>${esc(cb.emoji)} ${esc(cb.name)}</b><br>${esc(cb.desc)}<div class="row" style="justify-content:flex-start;margin-top:8px"><button type="button" class="btn sec sm" data-a="copystore" data-v="${esc(cb.id)}">🔗 Copiar enlace</button><button type="button" class="btn sec sm" data-a="sharestore" data-v="${esc(cb.id)}">📲 Compartir</button></div></div>`;
   const railOK=isMob()&&!q&&railMode&&fc!=='all';
   h+='<div class="catbar'+(catOpen?' open':'')+'"><div class="cb-strip">'+cats.map(c=>`<button type="button" class="tab ${fc===c?'on':''}" data-a="fc" data-v="${esc(c)}">${c==='all'?'Todas':esc(c)}</button>`).join('')+'</div><button type="button" class="btn sec sm cb-t" data-a="catopen" aria-label="Mostrar todas las categorías">'+(catOpen?'▴':'▾')+'</button></div>';
-  const vis=ps.slice(0,lim);
+  lim=Math.min(lim,Math.max(1,Math.ceil(ps.length/24))*24);
+  const vis=ps.slice(lim-24,lim);
   h+=`<div class="row" style="margin-bottom:10px"><span class="mu">${railOK?ps.length+' producto'+(ps.length===1?'':'s'):'Mostrando '+vis.length+' de '+ps.length+' producto'+(ps.length===1?'':'s')}</span>${isMob()&&!q&&fc!=='all'?`<button type="button" class="btn sec sm" data-a="railtoggle">${railMode?'▦ Cuadrícula':'↔ Deslizar'}</button>`:''}<select data-a="sort" style="width:auto;margin:0"><option value="rel" ${sort==='rel'?'selected':''}>Ordenar: más clicados</option><option value="lo" ${sort==='lo'?'selected':''}>Precio: menor a mayor</option><option value="hi" ${sort==='hi'?'selected':''}>Precio: mayor a menor</option></select></div>`;
   if(railOK&&ps.length){
     h+='<div class="mu" style="margin-bottom:4px">Desliza hacia el lado para ver más ›</div>'+(fc==='all'?railsHtml(ps):'<div class="rail">'+ps.map(pcard).join('')+'</div>');
   }else{
     h+=vis.length?'<div class="grid">'+vis.map(pcard).join('')+'</div>':'<div class="card">No hay productos para mostrar.</div>';
   }
-  if(!railOK&&ps.length>vis.length)h+=`<div style="text-align:center;margin-top:16px"><button type="button" class="btn sec" data-a="more">Cargar más productos (${ps.length-vis.length} restantes)</button></div>`;
+  if(!railOK)h+=pager('more',lim/24,Math.ceil(ps.length/24));
   return `<div class="lay">${side}<section>${h}</section></div>`;
 }
 function prodV(){
@@ -1199,10 +1206,11 @@ function adminV(){
 <div id="stk" ${e.track?'':'hidden'}>${e.id?`<div class="mu">Existencia actual: <b>${Number(e.stock)}</b> · cámbiala en la pestaña Inventario</div>`:`<label>Existencia inicial</label><input id="pst" type="number" min="0" step="any" inputmode="decimal">`}<label>Avisarme cuando queden (mínimo)</label><input id="pmin" type="number" min="0" step="any" inputmode="decimal" value="${e.minst?esc(e.minst):''}"><label>Costo <span class="mu">(opcional, para calcular el valor del inventario)</span></label><input id="pcost" type="number" min="0" step="0.01" inputmode="decimal" value="${e.cost?esc(e.cost):''}"></div>
 </details>
 <button class="btn" data-a="sprod" data-v="${esc(e.id||'')}">Guardar</button> ${e.id?'<button class="btn sec" data-a="cancel">Cancelar</button>':''}</div><br>`;
-    const visSP=SP.slice(0,alim);
+    alim=Math.min(alim,Math.max(1,Math.ceil(SP.length/30))*30);
+    const visSP=SP.slice(alim-30,alim);
     h+=`<div class="mu" style="margin-bottom:8px">Mostrando ${visSP.length} de ${SP.length} productos</div>`;
     h+=visSP.map(p=>{const b=S.biz.find(x=>x.id===p.biz);return `<div class="card row" style="margin-bottom:8px"><span>${imgSrc(p)?`<img src="${esc(imgSrc(p))}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:6px;vertical-align:middle">`:'🛍️'} <b>${esc(p.name)}</b> · ${m(p.price)}<br><span class="mu"><span class="badge">${esc(p.cat||'General')}</span> · ${esc(b?b.name:'—')}${p.off?' · agotado':''}${p.visible===false?' · oculto del catálogo':''}${p.track?' · stock '+Number(p.stock)+(Number(p.stock)<=0?' (sin existencias)':lowStock(p)?' ⚠️ bajo':''):''} · 👁 ${p.clicks||0}</span></span><span>${imgSrc(p)?`<button class="btn sec sm" data-a="dlprodimg" data-v="${p.id}" title="Descargar imagen">⬇ Foto</button> `:''}<button class="btn sec sm" data-a="tvis" data-v="${p.id}">${p.visible===false?'🚫 Oculto':'✅ En catálogo'}</button> <button class="btn sec sm" data-a="toff" data-v="${p.id}">${p.off?'Disponible':'Agotado'}</button> <button class="btn sec sm" data-a="eprod" data-v="${p.id}">Editar</button> <button class="btn red sm" data-a="dprod" data-v="${p.id}">Borrar</button></span></div>`}).join('');
-    if(SP.length>visSP.length)h+=`<div style="text-align:center;margin-top:10px"><button type="button" class="btn sec" data-a="amore">Cargar más (${SP.length-visSP.length} restantes)</button></div>`;
+    h+=pager('amore',alim/30,Math.ceil(SP.length/30));
   }
   if(atab==='fac'&&sc)h+=facV();
   if(atab==='inv'&&sc)h+=invV();
@@ -1303,8 +1311,8 @@ document.addEventListener('click',async e=>{
   else if(a==='fc'){fc=v;lim=24;view='shop';pid=null;pzoom=false;plightbox=false;done=null;catOpen=false;window.scrollTo({top:0,behavior:'smooth'})}
   else if(a==='catopen'){catOpen=!catOpen}
   else if(a==='railtoggle'){railMode=!railMode}
-  else if(a==='more'){lim+=24}
-  else if(a==='amore'){alim+=30}
+  else if(a==='more'){lim=Math.max(24,lim+24*Number(v));setTimeout(()=>scrollTo(0,0))}
+  else if(a==='amore'){alim=Math.max(30,alim+30*Number(v));setTimeout(()=>scrollTo(0,0))}
   else if(a==='openpa'){pfrom={view,atab};pid=v;pqty=1;pidx=0;pzoom=false;plightbox=false;view='prod';window.scrollTo({top:0,behavior:'smooth'})}
   else if(a==='openp'){pfrom=null;trackClick(v);pid=v;pqty=1;pidx=0;pzoom=false;plightbox=false;view='prod';window.scrollTo({top:0,behavior:'smooth'})}
   else if(a==='closep'){if(pfrom){view=pfrom.view;atab=pfrom.atab;pfrom=null}else view='shop';pid=null;pzoom=false;plightbox=false}
