@@ -1153,7 +1153,28 @@ function adminV(){
 const TEMAS={azul:['Sencillo azul','#1d4ed8','#1e3a8a','#1e40af'],verde:['Sencillo verde','#047857','#064e3b','#065f46'],morado:['Sencillo morado','#6d28d9','#3b0764','#4c1d95'],clasico:['Clásico (diseño anterior)']};
 function applyTheme(){const t=TEMAS[S.set.theme]||TEMAS.azul,c=!t[1];document.getElementById('tema').media=c?'not all':'all';
   ['--prim','--nav','--nav2'].forEach((v,i)=>c?document.documentElement.style.removeProperty(v):document.documentElement.style.setProperty(v,t[i+1],'important'))}
+/* botón "atrás" del teléfono: retrocede una pantalla en vez de salir */
+let H=[],HI=-1,hSkip=false;
+const hSnap=()=>({k:JSON.stringify([view,atab,fb,pid,!!done,ed?ed.t+':'+(ed.id||'new'):'',menu,plightbox]),view,atab,fb,pid,done,ed,menu,plightbox});
 function render(soft){
+  paint(soft);
+  const n=hSnap();
+  if(HI<0){H=[n];HI=0;history.replaceState({i:0},'')}
+  else if(n.k===H[HI].k)H[HI]=n;
+  else if(HI>0&&H[HI-1].k===n.k){H[--HI]=n;hSkip=true;history.back()}
+  else{H.length=++HI;H.push(n);history.pushState({i:HI},'')}
+}
+addEventListener('popstate',e=>{
+  if(hSkip){hSkip=false;return}
+  /* si hay una ventana abierta (factura, cámara, buscador), atrás solo la cierra */
+  const inv=document.getElementById('invw'),is=document.getElementById('isw');
+  if(inv||is||scHandler){if(scHandler)closeScan();else if(inv)closeInv();else closeIs();history.pushState({i:HI},'');return}
+  const i=e.state&&e.state.i,p=H[i];if(!p)return;
+  HI=i;({view,atab,fb,pid,done,ed,menu,plightbox}=p);
+  if(role!=='visitor'&&view==='login'){view=role==='admin'?'admin':'panel';atab='menu'}
+  render();
+});
+function paint(soft){
   applyTheme();
   document.body.classList.toggle('enpanel',(view==='panel'&&role==='biz')||(view==='admin'&&role==='admin'));
   document.title='IPOS';if((view==='admin'&&role!=='admin')||(view==='panel'&&role!=='biz'))view='shop';{const sm=storeMode();if(sm&&fb!==sm){fb=sm;fc='all'}}nav();$('#dr').innerHTML=drawer();
@@ -1194,7 +1215,7 @@ document.addEventListener('click',async e=>{
   if(a==='view'){view=v;done=null}
   else if(a==='sync'){toast('Sincronizando…');try{await loadCatalog();await loadOrders();sbStatus='online';sbLastError=''}catch(e){sbStatus='error';sbLastError=(e&&e.message)||String(e)}render();return}
   else if(a==='menu')menu=!menu;else if(a==='login')return login();else if(a==='boot')return boot();else if(a==='logout')return logout();else if(a==='panel'){view=role==='admin'?'admin':'panel';atab='menu';ed=null;menu=false}
-  else if(a==='fb'){if(storeMode()&&v!==storeMode())return;fb=v;fc='all';lim=24;try{const u=new URL(location.href);if(v==='all')u.searchParams.delete('t');else u.searchParams.set('t',v);history.replaceState(null,'',u)}catch(e){}view='shop';pid=null;pzoom=false;plightbox=false;done=null}
+  else if(a==='fb'){if(storeMode()&&v!==storeMode())return;fb=v;fc='all';lim=24;try{const u=new URL(location.href);if(v==='all')u.searchParams.delete('t');else u.searchParams.set('t',v);history.replaceState(history.state,'',u)}catch(e){}view='shop';pid=null;pzoom=false;plightbox=false;done=null}
   else if(a==='fc'){fc=v;lim=24;view='shop';pid=null;pzoom=false;plightbox=false;done=null;catOpen=false;window.scrollTo({top:0,behavior:'smooth'})}
   else if(a==='catopen'){catOpen=!catOpen}
   else if(a==='railtoggle'){railMode=!railMode}
@@ -1636,6 +1657,7 @@ if(window.matchMedia){const mq=window.matchMedia('(max-width:760px)');(mq.addEve
   }catch(e){sbStatus='error';sbLastError=(e&&e.message)||String(e)}
   /* con sesión iniciada, la web abre directo en el panel */
   if(role==='biz'){view='panel';atab='menu'}else if(role==='admin'){view='admin';atab='menu'}
+  HI=-1;
   render();
   fnCall('status').then(r=>{needsSetup=!!r.needs_setup;render(true)});
   c.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&role!=='visitor'){role='visitor';bid=null;orders=[];view='shop';render()}});
