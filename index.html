@@ -170,6 +170,14 @@ body.enpanel .sb,body.enpanel .sub,body.enpanel #cartb,body.enpanel #who{display
 body.enpanel .top{flex-wrap:nowrap}
 body.enpanel .logo{margin-right:auto;flex-shrink:0}
 body.enpanel #who{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.xls{overflow:auto;max-height:70vh;background:var(--card);border:1px solid var(--bd)}
+.xls table{border-collapse:collapse;width:100%;min-width:760px;font-size:14px}
+.xls th,.xls td{border:1px solid var(--bd);padding:6px 8px;text-align:left;white-space:nowrap}
+.xls th{position:sticky;top:0;background:var(--soft);z-index:1}
+.xls tbody tr:nth-child(even){background:var(--soft)}
+.xls .num{text-align:right}
+.xls .nom{white-space:normal;min-width:150px}
+.xls .acc .btn{margin-right:4px;min-width:42px;min-height:38px;padding:4px 10px}
 </style>
 <style id="tema">
 /* ===== Diseño simple: letras y botones grandes ===== */
@@ -609,7 +617,11 @@ function invRows(){
   let ps=S.prods.filter(p=>p.biz===bid&&(!q||p.name.toLowerCase().includes(q)||(p.barcode||'').includes(q)));
   if(invf==='low')ps=ps.filter(lowStock);else if(invf==='out')ps=ps.filter(p=>p.track&&Number(p.stock)<=0);else if(invf==='trk')ps=ps.filter(p=>p.track);
   ps.sort((a,b)=>(b.track?1:0)-(a.track?1:0)||a.name.localeCompare(b.name));
-  return ps.map(p=>p.track?`<div class="card" style="margin-bottom:8px"><div class="row" style="flex-wrap:nowrap"><span style="min-width:0"><b>${esc(p.name)}</b><br><span class="mu">${p.barcode?esc(p.barcode)+' · ':''}mín. ${Number(p.minst||0)}${p.cost?' · costo '+m(p.cost):''}</span></span><span style="text-align:right"><b style="font-size:22px;${Number(p.stock)<=0?'color:#dc2626':lowStock(p)?'color:#d97706':''}">${Number(p.stock)}</b><br><span class="mu">${Number(p.stock)<=0?'sin existencias':lowStock(p)?'bajo mínimo':'en stock'}</span></span></div><div class="row" style="justify-content:flex-start;margin-top:8px"><button type="button" class="btn sm" data-a="stin" data-v="${esc(p.id)}">＋ Entrada</button><button type="button" class="btn sec sm" data-a="stout" data-v="${esc(p.id)}">− Salida</button><button type="button" class="btn sec sm" data-a="stset" data-v="${esc(p.id)}">Fijar</button><button type="button" class="btn sec sm" data-a="sthist" data-v="${esc(p.id)}">Historial</button></div></div>`:`<div class="card" style="margin-bottom:8px"><div class="row"><span><b>${esc(p.name)}</b><br><span class="mu">No controla existencias</span></span><button type="button" class="btn sec sm" data-a="sttrk" data-v="${esc(p.id)}">Controlar</button></div></div>`).join('')||'<div class="card">Sin productos.</div>';
+  if(!ps.length)return '<div class="card">Sin productos.</div>';
+  const b=(a,id,t,l,c)=>`<button type="button" class="btn ${c||'sec'} sm" data-a="${a}" data-v="${esc(id)}" title="${l}" aria-label="${l}">${t}</button>`;
+  return '<div class="xls"><table><thead><tr><th>#</th><th>Producto</th><th>Código</th><th>Existencia</th><th>Mínimo</th><th>Costo</th><th>Valor</th><th>Acciones</th></tr></thead><tbody>'+ps.map((p,n)=>{
+    const q=Number(p.stock),t=p.track;
+    return `<tr><td>${n+1}</td><td class="nom">${esc(p.name)}</td><td>${esc(p.barcode||'')}</td><td class="num" style="font-weight:700;${t&&q<=0?'color:#dc2626':t&&lowStock(p)?'color:#d97706':''}">${t?q:'—'}</td><td class="num">${t?Number(p.minst||0):'—'}</td><td class="num">${p.cost?m(p.cost):''}</td><td class="num">${t&&p.cost?m(q*Number(p.cost)):''}</td><td class="acc">${t?b('stin',p.id,'＋','Entrada','org')+b('stout',p.id,'−','Salida')+b('stset',p.id,'Fijar','Fijar existencia')+b('sthist',p.id,'📋','Historial'):b('sttrk',p.id,'Controlar','Controlar existencias')}</td></tr>`}).join('')+'</tbody></table></div>';
 }
 function invV(){
   const mine=S.prods.filter(p=>p.biz===bid&&p.track),low=mine.filter(lowStock).length,out=mine.filter(p=>Number(p.stock)<=0).length,val=mine.reduce((a,p)=>a+Number(p.stock)*Number(p.cost||0),0);
