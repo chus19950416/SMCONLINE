@@ -1167,10 +1167,13 @@ function applyTheme(){const t=TEMAS[S.set.theme]||TEMAS.azul,c=!t[1];document.ge
   ['--prim','--nav','--nav2'].forEach((v,i)=>c?document.documentElement.style.removeProperty(v):document.documentElement.style.setProperty(v,t[i+1],'important'))}
 /* botón "atrás" del teléfono: retrocede una pantalla en vez de salir */
 let H=[],HI=-1,hSkip=false;
+/* recuerda dónde estabas para volver ahí al recargar */
+const NAV0=(()=>{try{return JSON.parse(sessionStorage.getItem('nav'))}catch(e){return null}})();
 const hSnap=()=>({k:JSON.stringify([view,atab,fb,pid,!!done,ed?ed.t+':'+(ed.id||'new'):'',menu,plightbox]),view,atab,fb,pid,done,ed,menu,plightbox});
 function render(soft){
   const x=document.querySelector('.xls'),pos=x&&[x.scrollTop,x.scrollLeft,scrollY];
   paint(soft);
+  if(role!=='visitor')try{sessionStorage.setItem('nav',JSON.stringify({view,atab,fb}))}catch(e){}
   const n=hSnap();
   if(pos&&HI>=0&&n.k===H[HI].k){const y=document.querySelector('.xls');if(y){y.scrollTop=pos[0];y.scrollLeft=pos[1];scrollTo(scrollX,pos[2])}}
   if(HI<0){H=[n];HI=0;history.replaceState({i:0},'')}
@@ -1680,6 +1683,10 @@ if(window.matchMedia){const mq=window.matchMedia('(max-width:760px)');(mq.addEve
   if(role==='biz'){view='panel';atab='menu'}else if(role==='admin'){view='admin';atab='menu'}
   HI=-1;
   render();
+  if(role!=='visitor'&&NAV0){
+    if(NAV0.view==='shop'){view='shop';fb=NAV0.fb||'all';render()}
+    else if(NAV0.view===view&&NAV0.atab!=='menu'){atab=NAV0.atab;render()}
+  }
   fnCall('status').then(r=>{needsSetup=!!r.needs_setup;render(true)});
   c.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&role!=='visitor'){role='visitor';bid=null;orders=[];view='shop';render()}});
   setInterval(async()=>{
