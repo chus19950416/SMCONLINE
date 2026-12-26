@@ -340,6 +340,21 @@ function pager(a,p,n){
   const b=(d,t,off)=>`<button type="button" class="btn sec" data-a="${a}" data-v="${d}" ${off?'disabled style="opacity:.4"':''}>${t}</button>`;
   return `<div style="display:flex;justify-content:center;align-items:center;gap:10px;margin-top:16px">${b(-1,'‹ Anterior',p<=1)}<b style="white-space:nowrap">${p} / ${n}</b>${b(1,'Siguiente ›',p>=n)}</div>`;
 }
+/* código de producto interno: 20000001, 20000002… */
+function newCode(biz,extra){
+  let n=20000000;S.prods.filter(p=>p.biz===biz).forEach(p=>codes(p.barcode).forEach(c=>{if(/^2\d{7}$/.test(c))n=Math.max(n,+c)}));
+  codes(extra).forEach(c=>{if(/^2\d{7}$/.test(c))n=Math.max(n,+c)});return String(n+1);
+}
+async function labelsPdf(list){
+  await Promise.all([loadJs('https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.5/JsBarcode.all.min.js'),loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')]);
+  const pdf=new window.jspdf.jsPDF({unit:'mm',format:[50,30],orientation:'l'});
+  list.forEach((p,i)=>{if(i)pdf.addPage([50,30],'l');const c=document.createElement('canvas');
+    JsBarcode(c,codes(p.barcode)[0],{format:'CODE128',width:3,height:90,fontSize:28,margin:10});
+    pdf.setFontSize(8);pdf.text(pdf.splitTextToSize(p.name,46)[0]||'',25,4,{align:'center'});
+    const w=Math.min(46,19*c.width/c.height),h=w*c.height/c.width;pdf.addImage(c.toDataURL('image/png'),'PNG',(50-w)/2,5.5,w,h);
+    pdf.text(m(p.price),25,28,{align:'center'})});
+  pdf.save(list.length===1?'etiqueta.pdf':'etiquetas.pdf');
+}
 async function loadBilling(){
   if(role!=='biz'){binv=[];bset=null;bcust=[];return}
   const c=await ensureSb();
@@ -373,8 +388,10 @@ function addLine(p){
   if(ex)ex.qty=q;else bill.lines.push({pid:p.id,desc:p.name,qty:1,price:Number(p.price)||0,tax:p.tax==='E'?'E':'G',disc:0});
   syncBill();return true;
 }
+const codes=v=>[...new Set(String(v||'').split(/[,;\s]+/).filter(Boolean))];
+const hasCode=(p,c)=>codes(p.barcode).some(x=>nb(x)===nb(c));
 function addByBarcode(code){
-  const p=S.prods.find(x=>x.biz===bid&&x.barcode&&nb(x.barcode)===nb(code));
+  const p=S.prods.find(x=>x.biz===bid&&hasCode(x,code));
   if(p){if(addLine(p))toast('+1 '+p.name);return true}
   setTimeout(()=>{if(confirm('El código '+code+' no está registrado. ¿Crear el producto ahora?')){closeScan();prefillBc=code;atab='prod';ed=null;pimgsKey=null;render();setTimeout(()=>lookupBarcode(code),150)}},40);
   return false;
@@ -654,7 +671,7 @@ function gotCode(c){
 async function lookupBarcode(code){
   const msg=t=>{const x=document.getElementById('pbcmsg');if(x)x.textContent=t};
   const pbv=role==='biz'?bid:val('pb');
-  const dup=S.prods.find(p=>p.biz===pbv&&p.barcode&&nb(p.barcode)===nb(code)&&p.id!==(ed&&ed.id));
+  const dup=S.prods.find(p=>p.biz===pbv&&hasCode(p,code)&&p.id!==(ed&&ed.id));
   if(dup){msg('⚠️ Ese código ya está en “'+dup.name+'”.');return}
   msg('Buscando el producto…');
   try{
@@ -691,9 +708,9 @@ function invRows(){
   ps.sort((a,b)=>a.name.localeCompare(b.name));
   if(!ps.length)return '<div class="card">Sin productos.</div>';
   const b=(a,id,t,l,c)=>`<button type="button" class="btn ${c||'sec'} sm" data-a="${a}" data-v="${esc(id)}" title="${l}" aria-label="${l}">${t}</button>`;
-  return '<div class="xls"><table><thead><tr><th>#</th><th>Producto</th><th>Código</th><th>Existencia</th><th>Mínimo</th><th>Costo</th><th>Valor</th><th>Acciones</th></tr></thead><tbody>'+ps.map((p,n)=>{
+  return (role==='biz'?'<div class="row" style="justify-content:flex-start;margin-bottom:8px"><button type="button" class="btn sm" data-a="genall">✨ Generar códigos faltantes</button><button type="button" class="btn sec sm" data-a="lbl" data-v="">🏷️ Todas las etiquetas</button></div>':'')+'<div class="xls"><table><thead><tr><th>#</th><th>Producto</th><th>Código</th><th>Existencia</th><th>Mínimo</th><th>Costo</th><th>Valor</th><th>Acciones</th></tr></thead><tbody>'+ps.map((p,n)=>{
     const q=Number(p.stock),t=p.track;
-    return `<tr><td>${n+1}</td><td class="nom">${esc(p.name)}</td><td>${esc(p.barcode||'')}</td><td class="num" style="font-weight:700;${t&&q<=0?'color:#dc2626':t&&lowStock(p)?'color:#d97706':''}">${t?q:'—'}</td><td class="num">${t?Number(p.minst||0):'—'}</td><td class="num">${p.cost?m(p.cost):''}</td><td class="num">${t&&p.cost?m(q*Number(p.cost)):''}</td><td class="acc">${t?b('stin',p.id,'＋','Entrada','org')+b('stout',p.id,'−','Salida')+b('stset',p.id,'Fijar','Fijar existencia')+b('sthist',p.id,'📋','Historial'):b('sttrk',p.id,'Controlar','Controlar existencias')}${b('invdel',p.id,'🗑️','Eliminar producto','red')}</td></tr>`}).join('')+'</tbody></table></div>';
+    return `<tr><td>${n+1}</td><td class="nom">${esc(p.name)}</td><td>${esc(p.barcode||'')}</td><td class="num" style="font-weight:700;${t&&q<=0?'color:#dc2626':t&&lowStock(p)?'color:#d97706':''}">${t?q:'—'}</td><td class="num">${t?Number(p.minst||0):'—'}</td><td class="num">${p.cost?m(p.cost):''}</td><td class="num">${t&&p.cost?m(q*Number(p.cost)):''}</td><td class="acc">${t?b('stin',p.id,'＋','Entrada','org')+b('stout',p.id,'−','Salida')+b('stset',p.id,'Fijar','Fijar existencia')+b('sthist',p.id,'📋','Historial'):b('sttrk',p.id,'Controlar','Controlar existencias')}${codes(p.barcode).length?b('lbl',p.id,'🏷️','Etiqueta con código de barras'):''}${b('invdel',p.id,'🗑️','Eliminar producto','red')}</td></tr>`}).join('')+'</tbody></table></div>';
 }
 function invV(){
   const mine=S.prods.filter(p=>p.biz===bid&&p.track),low=mine.filter(lowStock).length,out=mine.filter(p=>Number(p.stock)<=0).length,val=mine.reduce((a,p)=>a+Number(p.stock)*Number(p.cost||0),0);
@@ -701,7 +718,7 @@ function invV(){
 }
 document.addEventListener('keydown',e=>{
   const t=e.target;if(e.key!=='Enter'||!t)return;
-  if(t.id==='pbc'){e.preventDefault();const c=t.value.trim();if(c)lookupBarcode(c)}
+  if(t.id==='pbc'){e.preventDefault();const c=codes(t.value).pop();if(c)lookupBarcode(c)}
   else if(t.id==='scm'){e.preventDefault();const b=document.querySelector('[data-a=scok]');if(b)b.click()}
   else if(t.id==='bq'){e.preventDefault();billEnter(t.value.trim())}
 });
@@ -786,7 +803,7 @@ let shopCats=[],catBiz=null,acc=null;
 function genPw(){const al='abcdefghjkmnpqrstuvwxyz23456789',a=new Uint32Array(10);(window.crypto||{getRandomValues:x=>x.map(()=>Math.random()*4294967296)}).getRandomValues(a);return [...a].map(n=>al[n%al.length]).join('')}
 const siteUrl=()=>location.href.split('#')[0].split('?')[0];
 const mkAcc=(b,user,pw)=>({biz:b.id,name:b.name,phone:b.phone||'',user,pw,t:Date.now()});
-function accText(a){return 'Hola '+a.name+' 👋\nYa tienes acceso para administrar tu tienda en IPOS:\n\n🌐 Página: '+siteUrl()+'\n👤 Usuario: '+a.user+'\n🔑 Contraseña: '+a.pw+'\n\nCómo entrar: abre la página, toca ☰ (arriba) y escribe tu usuario y contraseña. Después cambia tu contraseña en Resumen → "Cambiar mi contraseña".\n\n🔗 Tu enlace para compartir con tus clientes: '+storeUrl(a.biz)}
+function accText(a){return 'Hola '+a.name+' 👋\nYa tienes acceso para administrar tu tienda en IPOS:\n\n🏬 Tu tienda: '+storeUrl(a.biz)+'\n👤 Usuario: '+a.user+'\n🔑 Contraseña: '+a.pw+'\n\nCómo entrar: abre el enlace de tu tienda, toca ☰ (arriba) y escribe tu usuario y contraseña. Después cambia tu contraseña en Configuración → "Cambiar mi contraseña".\n\n🔗 Ese mismo enlace es el que compartes con tus clientes.'}
 const storeUrl=id=>location.href.split('#')[0].split('?')[0]+'?t='+encodeURIComponent(id);
 async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg||'Enlace copiado ✓')}catch(e){prompt('Copia este texto:',t)}}
 function shareStore(id){
@@ -1195,7 +1212,7 @@ function adminV(){
     ensureImgs(e);h+=`<div class="card"><b>${e.id?'Editar':'Nuevo'} producto</b>${SB.length>1?`<label>Negocio</label><select id="pb">${SB.map(b=>`<option value="${b.id}" ${b.id===(e.biz||fb)?'selected':''}>${esc(b.name)}</option>`).join('')}</select>`:`<input type="hidden" id="pb" value="${esc((SB[0]||{}).id||'')}">`}
 <label>Nombre</label><input id="pn" value="${esc(e.name)}" autocomplete="off">
 <label>Precio (${esc(S.set.cur||'L')})</label><input id="pp" type="number" step="0.01" inputmode="decimal" value="${esc(e.price)}">
-<label>Código de barras <span class="mu">(opcional)</span></label><div class="row" style="flex-wrap:nowrap;gap:6px"><input id="pbc" inputmode="numeric" value="${esc(e.barcode||prefillBc)}" placeholder="Escanea o escribe y toca Enter" autocomplete="off" style="margin:0;flex:1;min-width:0"><button type="button" class="btn sec sm" data-a="scanbc">📷 Escanear</button></div><div id="pbcmsg" class="mu" style="margin-bottom:6px"></div>
+<label>Código de barras <span class="mu">(opcional)</span></label><div class="row" style="flex-wrap:nowrap;gap:6px"><input id="pbc" inputmode="text" value="${esc(e.barcode||prefillBc)}" placeholder="Varios códigos separados por coma" autocomplete="off" style="margin:0;flex:1;min-width:0"><button type="button" class="btn sec sm" data-a="scanbc">📷 Escanear</button><button type="button" class="btn sec sm" data-a="gencode" title="Generar código">✨ Generar</button></div><div id="pbcmsg" class="mu" style="margin-bottom:6px"></div>
 <label>Foto <span class="mu">(opcional)</span></label><div id="imgSlot">${imgSlotHtml()}</div><div class="row" style="gap:6px;justify-content:flex-start;margin-bottom:6px"><label class="btn sec" title="Tomar foto" aria-label="Tomar foto" style="cursor:pointer;font-size:26px;display:inline-flex;align-items:center;margin:0">📷<input id="pic" type="file" accept="image/*" capture="environment" hidden></label><label class="btn sec" title="Elegir de la galería" aria-label="Elegir de la galería" style="cursor:pointer;font-size:26px;display:inline-flex;align-items:center;margin:0">🖼️<input id="pi" type="file" accept="image/*" multiple hidden></label><button type="button" class="btn sec sm" data-a="pasteimg">📋 Pegar</button><button type="button" class="btn sec sm" data-a="isopen">🔎 Buscar en internet</button></div>
 <details id="padv" ${e.id?'open':''} style="margin:8px 0"><summary style="font-weight:600">Más opciones <span class="mu">(categoría, impuesto, inventario…)</span></summary>
 <label>Categoría</label><div class="row" style="gap:6px;margin-bottom:6px"><select id="pcat" style="flex:1;margin:0">${catOpts(e.biz||(role==='biz'?bid:(fb!=='all'?fb:(SB[0]||{}).id)),e.cat)}</select><button type="button" class="btn sec sm" data-a="addcat">+ Categoría</button></div>
@@ -1229,6 +1246,7 @@ function adminV(){
     }
   }
   if(sc&&atab==='con')h+=contaHtml();
+  if(sc&&atab==='aj'){const bn=(S.biz.find(b=>b.id===sc)||{}).name;h+=`<div class="card" style="margin-bottom:12px"><label>Nombre del negocio</label><input id="bzn" maxlength="60" value="${esc(bn||'')}"><button type="button" class="btn" data-a="bzsave">Guardar nombre</button></div>`}
   if(sc&&atab==='aj')h+=`<div class="card row" style="margin-bottom:10px"><span><b>Importar / exportar</b><br><span class="mu">Archivo CSV (se abre en Excel). Columnas: nombre, precio, categoria, descripcion, agotado, imagen${sc?'':', negocio'}.</span></span><span><button class="btn sec sm" data-a="exp">Exportar</button> <label class="btn sec sm" style="display:inline-block;cursor:pointer">Importar<input type="file" id="imf" data-a="imp" accept=".csv,text/csv,text/plain" style="display:none"></label></span></div>`;
   if(atab==='aj'&&!sc){
     h+=dpCard();
@@ -1359,7 +1377,7 @@ document.addEventListener('click',async e=>{
   else if(a==='catup'||a==='catdn'){const bz=curBz();if(!bz)return;const L=catsOf(bz.id),i=+v,j=a==='catup'?i-1:i+1;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];bz.cats=L;return save()}
   else if(a==='catdel'){const bz=curBz();if(!bz)return;const L=catsOf(bz.id),i=+v,c=L[i];if(!c||c.toLowerCase()==='general')return;const n=S.prods.filter(p=>p.biz===bz.id&&(p.cat||'General').toLowerCase()===c.toLowerCase()).length;if(!confirm('¿Borrar la categoría "'+c+'" de '+bz.name+'?'+(n?' Sus '+n+' producto(s) pasarán a "General".':'')))return;S.prods.forEach(p=>{if(p.biz===bz.id&&(p.cat||'General').toLowerCase()===c.toLowerCase())p.cat='General'});L.splice(i,1);bz.cats=L;if(String(fc).toLowerCase()===c.toLowerCase())fc='all';toast('Categoría borrada');return save()}
   else if(a==='addcat'){const nc=(prompt('Nombre de la nueva categoría para esta tienda:')||'').trim();if(!nc)return;const bz=S.biz.find(x=>x.id===(role==='biz'?bid:val('pb')));if(!bz){toast('Primero elige un negocio');return}const L=catsOf(bz.id);if(!L.some(c=>c.toLowerCase()===nc.toLowerCase())){L.push(nc);bz.cats=L;await save(true)}const sel=$('#pcat');if(sel)sel.innerHTML=catOpts(bz.id,nc);toast('Categoría agregada ✓');return}
-  else if(a==='sprod'){const chosenCat=val('pcat')||'General';{const bzS=S.biz.find(x=>x.id===(role==='biz'?bid:val('pb')));if(bzS){const L=catsOf(bzS.id);if(!L.some(c=>c.toLowerCase()===chosenCat.toLowerCase())){L.push(chosenCat);bzS.cats=L}}}const o={id:v||uid(),biz:role==='biz'?bid:val('pb'),name:val('pn').trim(),price:parseFloat(val('pp'))||0,cat:chosenCat,desc:val('pd').trim(),visible:!($('#pvis')&&!$('#pvis').checked),tax:val('ptx')==='E'?'E':'G',barcode:(val('pbc')||'').trim(),kind:val('pk')==='servicio'?'servicio':'producto',track:!!($('#ptrk')&&$('#ptrk').checked)&&val('pk')!=='servicio',minst:parseFloat(val('pmin'))||0,cost:parseFloat(val('pcost'))||0};const initStock=parseFloat(val('pst'))||0;
+  else if(a==='sprod'){{const zb=role==='biz'?bid:val('pb'),cs=codes(val('pbc'));const d=S.prods.find(p=>p.biz===zb&&p.id!==(ed&&ed.id)&&cs.some(c=>hasCode(p,c)));if(d){toast('Ese código ya está en “'+d.name+'”');return}}const chosenCat=val('pcat')||'General';{const bzS=S.biz.find(x=>x.id===(role==='biz'?bid:val('pb')));if(bzS){const L=catsOf(bzS.id);if(!L.some(c=>c.toLowerCase()===chosenCat.toLowerCase())){L.push(chosenCat);bzS.cats=L}}}const o={id:v||uid(),biz:role==='biz'?bid:val('pb'),name:val('pn').trim(),price:parseFloat(val('pp'))||0,cat:chosenCat,desc:val('pd').trim(),visible:!($('#pvis')&&!$('#pvis').checked),tax:val('ptx')==='E'?'E':'G',barcode:codes(val('pbc')).join(','),kind:val('pk')==='servicio'?'servicio':'producto',track:!!($('#ptrk')&&$('#ptrk').checked)&&val('pk')!=='servicio',minst:parseFloat(val('pmin'))||0,cost:parseFloat(val('pcost'))||0};const initStock=parseFloat(val('pst'))||0;
     if(!o.name||o.price<=0){toast('Falta nombre o precio');return}
     const i=S.prods.findIndex(p=>p.id===o.id);if(i>=0){o.off=S.prods[i].off;o.stock=S.prods[i].stock}
     const oldUrls=i>=0?imgList(S.prods[i]):[];
@@ -1467,7 +1485,7 @@ document.addEventListener('click',async e=>{
   else if(a==='btax'){const l=bill.lines[+v];if(l){l.tax=l.tax==='E'?'G':'E'}syncBill();return}
   else if(a==='bpay2'){bill.pay=v}
   else if(a==='bscan'){startScan(code=>{addByBarcode(code);return false},'📷 Escanear productos');return}
-  else if(a==='scanbc'){startScan(code=>{const el=$('#pbc');if(el)el.value=code;lookupBarcode(code);return true},'📷 Escanear el código del producto');return}
+  else if(a==='scanbc'){startScan(code=>{const el=$('#pbc');if(el)el.value=codes(el.value+','+code).join(',');lookupBarcode(code);return true},'📷 Escanear el código del producto');return}
   else if(a==='scx'){closeScan();return}
   else if(a==='scok'){const el=document.getElementById('scm'),c=el?el.value.trim():'';if(c&&scHandler){el.value='';const h=scHandler,done=h(c);if(done!==false)closeScan()}return}
   else if(a==='stin'||a==='stout'){const p=S.prods.find(x=>x.id===v);if(!p)return;const q=parseFloat(prompt(a==='stin'?'¿Cuántas unidades entran de “'+p.name+'”?':'¿Cuántas unidades salen de “'+p.name+'”?')||'');if(!(q>0))return;await stockCall('stock_adjust',{p_pid:v,p_delta:a==='stin'?q:-q,p_reason:a==='stin'?'compra':'salida'},a==='stin'?'Entrada registrada':'Salida registrada',v)}
@@ -1476,7 +1494,7 @@ document.addEventListener('click',async e=>{
   else if(a==='mvx'){const w=document.getElementById('mvw');if(w)w.remove();return}
   else if(a==='sttrk'){const p=S.prods.find(x=>x.id===v);if(!p)return;p.track=true;toast('Ahora controlas “'+p.name+'”. Registra su entrada para empezar.');return save()}
   else if(a==='invf'){invf=v}
-  else if(a==='invscan'){startScan(code=>{const p=S.prods.find(x=>x.biz===bid&&x.barcode&&nb(x.barcode)===nb(code));if(!p){toast('Código '+code+' no registrado');return false}if(!p.track){toast('“'+p.name+'” no controla existencias');return false}stockCall('stock_adjust',{p_pid:p.id,p_delta:1,p_reason:'compra'},'+1 '+p.name,p.id).then(()=>{const o=document.getElementById('invrows');if(o)o.innerHTML=invRows()});return false},'📷 Recibir mercadería (suma 1 por escaneo)');return}
+  else if(a==='invscan'){startScan(code=>{const p=S.prods.find(x=>x.biz===bid&&hasCode(x,code));if(!p){toast('Código '+code+' no registrado');return false}if(!p.track){toast('“'+p.name+'” no controla existencias');return false}stockCall('stock_adjust',{p_pid:p.id,p_delta:1,p_reason:'compra'},'+1 '+p.name,p.id).then(()=>{const o=document.getElementById('invrows');if(o)o.innerHTML=invRows()});return false},'📷 Recibir mercadería (suma 1 por escaneo)');return}
   else if(a==='baddp'){const p=S.prods.find(x=>x.id===v);if(p)addLine(p);return}
   else if(a==='baddfree'){const d0=(prompt('Descripción del producto o servicio:')||'').trim();if(!d0)return;const p0=parseFloat(prompt('Precio unitario:')||'');if(!(p0>=0)){toast('Precio no válido');return}bill.lines.push({pid:'',desc:d0,qty:1,price:p0,tax:'G'});syncBill();return}
   else if(a==='bdel'){bill.lines.splice(+v,1);syncBill();return}
@@ -1505,6 +1523,14 @@ document.addEventListener('click',async e=>{
   else if(a==='invdel'){const p=S.prods.find(x=>x.id===v&&x.biz===bid);if(!p||!confirm('¿Eliminar "'+p.name+'"? No se puede deshacer.'))return;
     S.prods=S.prods.filter(x=>x!==p);await save();if(sbStatus==='online')toast('Producto eliminado ✓');render()}
   else if(a==='dpload'||a==='dpdel'){await dpRun(a==='dpload')}
+  else if(a==='gencode'){const el=$('#pbc');if(el)el.value=codes(el.value+','+newCode(role==='biz'?bid:val('pb'),el.value)).join(',');return}
+  else if(a==='genall'){const l=S.prods.filter(p=>p.biz===bid&&!codes(p.barcode).length);if(!l.length){toast('Todos ya tienen código');return}
+    if(!confirm('¿Generar código a '+l.length+' producto(s)?'))return;l.forEach(p=>p.barcode=newCode(bid));await save();if(sbStatus==='online')toast('Códigos generados ✓');render()}
+  else if(a==='lbl'){const l=S.prods.filter(p=>p.biz===bid&&codes(p.barcode).length&&(!v||p.id===v));if(!l.length){toast('No hay productos con código');return}
+    try{await labelsPdf(l)}catch(e){toast(e.message||'No se pudieron crear las etiquetas')}return}
+  else if(a==='bzsave'){const nm=val('bzn').trim();if(!nm){toast('Escribe el nombre');return}
+    const c1=await ensureSb();const {error}=await c1.rpc('rename_my_business',{new_name:nm});
+    if(error){toast('Ejecuta negocio.sql en Supabase. '+error.message);return}await loadCatalog();toast('Nombre actualizado ✓');render()}
   else if(a==='binv'){const iv=binv.find(x=>x.id===v);if(iv)openInv(iv);return}
   else if(a==='invx'){closeInv();return}
   else if(a==='invprint'){document.body.classList.add('printing');window.print();setTimeout(()=>document.body.classList.remove('printing'),600);return}
@@ -1759,6 +1785,8 @@ if(window.matchMedia){const mq=window.matchMedia('(max-width:760px)');(mq.addEve
   if(role==='biz'){view='panel';atab='menu'}else if(role==='admin'){view='admin';atab='menu'}
   HI=-1;
   render();
+  /* quien llega desde el enlace de una tienda ve primero esa tienda */
+  if(role!=='visitor'&&!NAV0&&urlStore&&(role==='admin'||urlStore===bid)){view='shop';fb=urlStore;render()}
   if(role!=='visitor'&&NAV0){
     if(NAV0.view==='shop'){view='shop';fb=NAV0.fb||'all';render()}
     else if(NAV0.view===view&&NAV0.atab!=='menu'){atab=NAV0.atab;render()}
