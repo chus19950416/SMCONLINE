@@ -1141,7 +1141,7 @@ function adminV(){
   if(atab==='fac'&&sc)h+=facV();
   if(atab==='inv'&&sc)h+=invV();
   if(atab==='ped'){
-    h+=OR.length?[...OR].sort((a,b)=>b.ts-a.ts).map(o=>`<div class="card" style="margin-bottom:8px"><div class="row"><b>${esc(o.bizName)}</b><span class="badge">${esc(o.status)}</span></div><div class="mu">${new Date(o.ts).toLocaleString('es')} · #${esc(o.id)}</div>${o.items.map(i=>itemRow(o,i)).join('')}<div>Total <b>${m(o.total)}</b> · comisión ${m(o.comm)}</div><select data-a="st" data-v="${o.id}">${['nuevo','entregado','cancelado'].map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select>${sc?`<button type="button" class="btn sm" style="margin-top:8px" data-a="ordfac" data-v="${esc(o.id)}">🧾 Facturar este pedido</button>`:''}</div>`).join(''):'<div class="card">Aún no hay pedidos.</div>';
+    h+=OR.length?[...OR].sort((a,b)=>b.ts-a.ts).map(o=>`<div class="card" style="margin-bottom:8px"><div class="row"><b>${esc(o.bizName)}</b><span class="badge">${esc(o.status)}</span></div><div class="mu">${new Date(o.ts).toLocaleString('es')} · #${esc(o.id)}</div>${o.items.map(i=>itemRow(o,i)).join('')}<div>Total <b>${m(o.total)}</b> · comisión ${m(o.comm)}</div><button type="button" class="btn red sm" style="float:right" data-a="orddel" data-v="${esc(o.id)}">🗑️ Borrar pedido</button><select data-a="st" data-v="${o.id}">${['nuevo','entregado','cancelado'].map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select>${sc?`<button type="button" class="btn sm" style="margin-top:8px" data-a="ordfac" data-v="${esc(o.id)}">🧾 Facturar este pedido</button>`:''}</div>`).join(''):'<div class="card">Aún no hay pedidos.</div>';
   }
   if(atab==='cat'){
     const bz=sc?S.biz.find(b=>b.id===sc):curBz();
@@ -1417,6 +1417,11 @@ document.addEventListener('click',async e=>{
     const c1=await ensureSb();const {error}=await c1.from('expenses').insert({biz:String(bid),spent_on:f,category:val('gc'),detail:val('gd').trim(),amount:n});
     if(error){toast('No se pudo guardar: '+error.message);return}cmes=f.slice(0,7);await loadBilling();toast('Gasto guardado ✓');render()}
   else if(a==='gdel'){if(!confirm('¿Borrar este gasto?'))return;const c1=await ensureSb();const {error}=await c1.from('expenses').delete().eq('id',v);if(error){toast(error.message);return}await loadBilling();render()}
+  else if(a==='orddel'){if(!confirm('¿Borrar el pedido #'+v+'? No se puede deshacer.'))return;
+    const c1=await ensureSb();const r=await c1.from('orders').delete().eq('id',v).select('id');
+    if(r.error){toast('No se pudo borrar: '+r.error.message);return}
+    if(!r.data.length){toast('Sin permiso para borrar: ejecuta pedidos.sql en Supabase');return}
+    orders=orders.filter(o=>String(o.id)!==String(v));toast('Pedido borrado ✓');render()}
   else if(a==='binv'){const iv=binv.find(x=>x.id===v);if(iv)openInv(iv);return}
   else if(a==='invx'){closeInv();return}
   else if(a==='invprint'){document.body.classList.add('printing');window.print();setTimeout(()=>document.body.classList.remove('printing'),600);return}
