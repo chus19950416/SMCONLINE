@@ -181,6 +181,20 @@ body.enpanel #who{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:e
 .pbar{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:960px;max-height:80vh;overflow-y:auto;box-shadow:0 -4px 14px rgba(0,0,0,.15)}
 main:has(.pbar){padding-bottom:170px}
 main:has(.pbar .pbd){padding-bottom:380px}
+/* inventario en el celular: cabe a lo ancho, sin deslizar de lado */
+@media(max-width:760px){
+.xls{max-height:none;overflow:visible}
+.xls table{min-width:0;width:100%;table-layout:fixed;font-size:12px}
+.xls th,.xls td{padding:4px 3px;white-space:normal;overflow-wrap:anywhere;vertical-align:middle}
+.xls th{font-size:11px}
+.xls tr>:nth-child(1),.xls tr>:nth-child(3),.xls tr>:nth-child(5),.xls tr>:nth-child(6),.xls tr>:nth-child(7){display:none}
+.xls .nom{min-width:0}
+.xls tr>:nth-child(4){width:44px;text-align:center;font-size:12px}
+.xls tr>:nth-child(8){width:118px}
+.xls .acc .btn{width:34px;min-width:34px;min-height:32px;margin:1px;padding:0;font-size:13px;border-width:1px;border-radius:8px}
+.xls .acc .btn[data-a="stset"]{font-size:10px}
+.xls .acc .btn[data-a="sttrk"]{width:100%;font-size:12px}
+}
 </style>
 <style id="tema">
 /* ===== Diseño simple: letras y botones grandes ===== */
@@ -1225,8 +1239,9 @@ function adminV(){
 <button class="btn" data-a="sprod" data-v="${esc(e.id||'')}">Guardar</button> ${e.id?'<button class="btn sec" data-a="cancel">Cancelar</button>':''}</div><br>`;
     alim=Math.min(alim,Math.max(1,Math.ceil(SP.length/30))*30);
     const visSP=SP.slice(alim-30,alim);
+    if(sc)h+='<div class="row" style="justify-content:flex-start;margin-bottom:8px"><button type="button" class="btn sm" data-a="genall">✨ Generar códigos faltantes</button><button type="button" class="btn sec sm" data-a="lbl" data-v="">🏷️ Todas las etiquetas</button></div>';
     h+=`<div class="mu" style="margin-bottom:8px">Mostrando ${visSP.length} de ${SP.length} productos</div>`;
-    h+=visSP.map(p=>{const b=S.biz.find(x=>x.id===p.biz);return `<div class="card row" style="margin-bottom:8px"><span>${imgSrc(p)?`<img src="${esc(imgSrc(p))}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:6px;vertical-align:middle">`:'🛍️'} <b>${esc(p.name)}</b> · ${m(p.price)}<br><span class="mu"><span class="badge">${esc(p.cat||'General')}</span> · ${esc(b?b.name:'—')}${p.off?' · agotado':''}${p.visible===false?' · oculto del catálogo':''}${p.track?' · stock '+Number(p.stock)+(Number(p.stock)<=0?' (sin existencias)':lowStock(p)?' ⚠️ bajo':''):''} · 👁 ${p.clicks||0}</span></span><span>${imgSrc(p)?`<button class="btn sec sm" data-a="dlprodimg" data-v="${p.id}" title="Descargar imagen">⬇ Foto</button> `:''}<button class="btn sec sm" data-a="tvis" data-v="${p.id}">${p.visible===false?'🚫 Oculto':'✅ En catálogo'}</button> <button class="btn sec sm" data-a="toff" data-v="${p.id}">${p.off?'Disponible':'Agotado'}</button> <button class="btn sec sm" data-a="eprod" data-v="${p.id}">Editar</button> <button class="btn red sm" data-a="dprod" data-v="${p.id}">Borrar</button></span></div>`}).join('');
+    h+=visSP.map(p=>{const b=S.biz.find(x=>x.id===p.biz);return `<div class="card row" style="margin-bottom:8px"><span>${imgSrc(p)?`<img src="${esc(imgSrc(p))}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:6px;vertical-align:middle">`:'🛍️'} <b>${esc(p.name)}</b> · ${m(p.price)}<br><span class="mu"><span class="badge">${esc(p.cat||'General')}</span> · ${esc(b?b.name:'—')}${p.off?' · agotado':''}${p.visible===false?' · oculto del catálogo':''}${p.track?' · stock '+Number(p.stock)+(Number(p.stock)<=0?' (sin existencias)':lowStock(p)?' ⚠️ bajo':''):''} · 👁 ${p.clicks||0}</span></span><span>${imgSrc(p)?`<button class="btn sec sm" data-a="dlprodimg" data-v="${p.id}" title="Descargar imagen">⬇ Foto</button> `:''}<button class="btn sec sm" data-a="tvis" data-v="${p.id}">${p.visible===false?'🚫 Oculto':'✅ En catálogo'}</button> <button class="btn sec sm" data-a="toff" data-v="${p.id}">${p.off?'Disponible':'Agotado'}</button> <button class="btn sec sm" data-a="eprod" data-v="${p.id}">Editar</button> ${sc&&codes(p.barcode).length?`<button type="button" class="btn sec sm" data-a="lbl" data-v="${esc(p.id)}">🏷️ Etiqueta</button> `:''}<button class="btn red sm" data-a="dprod" data-v="${p.id}">Borrar</button></span></div>`}).join('');
     h+=pager('amore',alim/30,Math.ceil(SP.length/30));
   }
   if(atab==='fac'&&sc)h+=facV();
