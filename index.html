@@ -202,6 +202,18 @@ main:has(.pbar .pbd){padding-bottom:380px}
 .xt input{width:90px;margin:0 4px 0 0;min-height:36px!important;padding:4px 6px}
 .xt .btn{margin:1px;min-height:36px;padding:4px 8px}
 @media(max-width:760px){.xt table,.wrap table{font-size:12px}.xt th,.xt td,.wrap th,.wrap td{padding:4px}.xt input{width:62px}}
+/* tablas estilo Mis Finanzas */
+.xt,.xls{border-radius:14px;border:1px solid var(--bd)}
+.xt th,.xt td,.xls th,.xls td{border-width:0 1px 1px 0!important;border-style:solid;border-color:var(--bd)}
+.xt tr>:last-child,.xls tr>:last-child{border-right:0!important}
+.xt th,.xls th{background:var(--prim,#047857)!important;color:#fff;font-weight:700}
+.xt tfoot td{font-weight:700;background:var(--soft);border-top:2px solid var(--bd)!important}
+.mini-img{display:inline-block;width:32px;height:32px;object-fit:cover;border-radius:7px;vertical-align:middle;margin-right:6px;text-align:center;line-height:32px;background:var(--soft)}
+.cres{max-height:300px;overflow-y:auto}
+.cpk{display:flex;align-items:center;gap:6px;width:100%;padding:6px;background:none;color:var(--tx);border:0;border-bottom:1px solid var(--bd);text-align:left;font-size:15px;cursor:pointer}
+.cpk span:nth-of-type(1):not(.mini-img),.cpk .mini-img+span{flex:1}
+.cpk b{font-size:24px;color:var(--prim,#047857)}
+@media(max-width:760px){.mini-img{width:26px;height:26px;line-height:26px;margin-right:4px}.xt input{width:52px}}
 </style>
 <style id="tema">
 /* ===== Diseño simple: letras y botones grandes ===== */
@@ -345,18 +357,26 @@ function addCompra(p){
   toast('+1 '+p.name);render();
 }
 addEventListener('change',e=>{const t=e.target,x=compra[t.dataset&&t.dataset.ci];if(!x)return;const n=parseFloat(t.value);if(n>0||(t.dataset.k==='cost'&&n===0))x[t.dataset.k]=n;render()});
-addEventListener('keydown',e=>{if(e.target.id!=='cnm'||e.key!=='Enter')return;e.preventDefault();const p=byCode(e.target.value.trim());if(p){e.target.value='';addCompra(p);document.getElementById('cnm').focus()}});
+addEventListener('keydown',e=>{if(e.target.id!=='cbus'||e.key!=='Enter')return;e.preventDefault();const p=byCode(e.target.value.trim());if(p){cq='';e.target.value='';addCompra(p);document.getElementById('cbus').focus()}else toast('No encontrado: usa “Producto nuevo”')});
+const mini=p=>{const u=p&&imgSrc(p);return u?`<img class="mini-img" src="${esc(u)}" alt="" loading="lazy">`:'<span class="mini-img">🛍️</span>'};
+let cq='',cNew=false,cCode='';
+function compraRes(){
+  const q=cq.trim().toLowerCase(),l=S.prods.filter(p=>p.biz===bid&&(!q||p.name.toLowerCase().includes(q)||(p.barcode||'').includes(q)));
+  return l.slice(0,8).map(p=>`<button type="button" class="cpk" data-a="cpick" data-v="${esc(p.id)}">${mini(p)}<span>${esc(p.name)}</span><b>＋</b></button>`).join('')||'<p class="mu">No está. Usa “Producto nuevo”.</p>';
+}
 function compraHtml(){
   if(compraErr)return '<div class="card">Ejecuta compras.sql en Supabase. ('+esc(compraErr)+')</div>';
   const t=compra.reduce((a,x)=>a+x.qty*x.cost,0);
   return `<div class="card"><b>📥 Compra nueva</b><label>Proveedor</label><input id="cpv" maxlength="60" value="${esc(cprov)}"><label>Forma de pago</label><select id="cpg"><option value="contado">Contado</option><option value="credito" ${cpay==='credito'?'selected':''}>Crédito (queda por pagar)</option></select>
-  <button type="button" class="btn big" data-a="cscan">📷 Escanear código de barras</button><label>Producto (escribe el nombre o el código y pulsa Enter)</label><input id="cnm" list="cnl" autocomplete="off" maxlength="120"><datalist id="cnl"></datalist><label>Cantidad</label><input id="cqt" type="number" min="0.01" step="0.01" inputmode="decimal"><label>Costo unitario</label><input id="cco" type="number" min="0" step="0.01" inputmode="decimal"><label>Precio de venta (obligatorio si es nuevo)</label><input id="cpr" type="number" min="0" step="0.01" inputmode="decimal"><button type="button" class="btn sec big" data-a="cadd">➕ Agregar a la compra</button></div>
-  ${compra.length?tbl(['Producto','Cant.','Costo','Subtotal',''],compra.map((x,i)=>[esc(x.name)+(x.pid?'':' <small>(nuevo)</small>'),`<input type="number" min="0.01" step="0.01" data-ci="${i}" data-k="qty" value="${x.qty}">`,`<input type="number" min="0" step="0.01" data-ci="${i}" data-k="cost" value="${x.cost}">`,m(x.qty*x.cost),`<button type="button" class="btn red sm" data-a="cdel" data-v="${i}">✕</button>`]))+`<button type="button" class="btn big" data-a="csave">✅ Guardar compra · ${m(t)}</button>`:''}
+  <button type="button" class="btn big" data-a="cscan">📷 Escanear código de barras</button><input id="cbus" autocomplete="off" placeholder="🔍 Buscar por nombre o código" value="${esc(cq)}"><div id="cres" class="cres">${compraRes()}</div></div>
+  <h3>Productos de esta compra (${compra.length})</h3>
+  ${compra.length?`<div class="xt" style="margin-bottom:12px"><table><thead><tr><th>Producto</th><th>Cant.</th><th>Costo</th><th>Total</th><th></th></tr></thead><tbody>${compra.map((x,i)=>`<tr><td>${mini(S.prods.find(p=>p.id===x.pid))}${esc(x.name)}${x.pid?'':' <small>(nuevo)</small>'}</td><td><input type="number" inputmode="decimal" min="0.01" step="0.01" data-ci="${i}" data-k="qty" value="${x.qty}"></td><td><input type="number" inputmode="decimal" min="0" step="0.01" data-ci="${i}" data-k="cost" value="${x.cost}"></td><td>${m(x.qty*x.cost)}</td><td><button type="button" class="btn red sm" data-a="cdel" data-v="${i}">✕</button></td></tr>`).join('')}</tbody><tfoot><tr><td colspan="3">Total</td><td colspan="2">${m(t)}</td></tr></tfoot></table></div><button type="button" class="btn big" data-a="csave">✅ Guardar compra · ${m(t)}</button>`:'<div class="card mu">Escanea o toca ＋ para ir agregando.</div>'}
+  <details class="card" id="cnew" style="margin-top:12px" ${cNew?'open':''}><summary><b>➕ Producto nuevo</b></summary><label>Nombre</label><input id="cnm" maxlength="120" autocomplete="off">${cCode?'<div class="mu">Código: '+esc(cCode)+'</div>':''}<label>Cantidad</label><input id="cqt" type="number" min="0.01" step="0.01" inputmode="decimal" value="1"><label>Costo unitario</label><input id="cco" type="number" min="0" step="0.01" inputmode="decimal"><label>Precio de venta</label><input id="cpr" type="number" min="0" step="0.01" inputmode="decimal"><button type="button" class="btn sec big" data-a="cadd">Agregar a la compra</button></details>
   <h3>Últimas compras</h3>`+tbl(['Fecha','Proveedor','Pago','Productos','Total'],compras.map(c=>[new Date(c.created_at).toLocaleDateString('es-HN'),esc(c.supplier),c.pay==='credito'?'Crédito':'Contado',esc(c.items.map(x=>x.qty+' × '+x.name).join(', ')),m(c.total)]));
 }
 addEventListener('input',e=>{const t=e.target;
   if(t.id==='cpv')cprov=t.value;else if(t.id==='cpg')cpay=t.value;
-  else if(t.id==='cnm'){const q=t.value.toLowerCase(),o=document.getElementById('cnl');if(o)o.innerHTML=S.prods.filter(p=>p.biz===bid&&p.name.toLowerCase().includes(q)).slice(0,20).map(p=>`<option value="${esc(p.name)}">`).join('')}});
+  else if(t.id==='cbus'){cq=t.value;const o=document.getElementById('cres');if(o)o.innerHTML=compraRes()}});
 function expMes(){
   const mes=cmes||ym(new Date()),q=v=>{v=String(v);if(/^[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
   const rows=[['Fecha','Tipo','Detalle','Ingreso','Gasto']];
@@ -801,7 +821,7 @@ function invRows(){
   const b=(a,id,t,l,c)=>`<button type="button" class="btn ${c||'sec'} sm" data-a="${a}" data-v="${esc(id)}" title="${l}" aria-label="${l}">${t}</button>`;
   return (role==='biz'?'<div class="row" style="justify-content:flex-start;margin-bottom:8px"><button type="button" class="btn sm" data-a="genall">✨ Generar códigos faltantes</button><button type="button" class="btn sec sm" data-a="lbl" data-v="">🏷️ Todas las etiquetas</button></div>':'')+'<div class="xls"><table><thead><tr><th>#</th><th>Producto</th><th>Código</th><th>Existencia</th><th>Mínimo</th><th>Costo</th><th>Valor</th><th>Acciones</th></tr></thead><tbody>'+ps.map((p,n)=>{
     const q=Number(p.stock),t=p.track;
-    return `<tr><td>${base+n+1}</td><td class="nom">${esc(p.name)}</td><td>${esc(p.barcode||'')}</td><td class="num" style="font-weight:700;${t&&q<=0?'color:#dc2626':t&&lowStock(p)?'color:#d97706':''}">${t?q:'—'}</td><td class="num">${t?Number(p.minst||0):'—'}</td><td class="num">${p.cost?m(p.cost):''}</td><td class="num">${t&&p.cost?m(q*Number(p.cost)):''}</td><td class="acc">${t?b('stin',p.id,'＋','Entrada','org')+b('stout',p.id,'−','Salida')+b('stset',p.id,'Fijar','Fijar existencia')+b('sthist',p.id,'📋','Historial'):b('sttrk',p.id,'Controlar','Controlar existencias')}${codes(p.barcode).length?b('lbl',p.id,'🏷️','Etiqueta con código de barras'):''}${b('invdel',p.id,'🗑️','Eliminar producto','red')}</td></tr>`}).join('')+'</tbody></table></div>'+pager('ipg',invp,total);
+    return `<tr><td>${base+n+1}</td><td class="nom">${mini(p)}${esc(p.name)}</td><td>${esc(p.barcode||'')}</td><td class="num" style="font-weight:700;${t&&q<=0?'color:#dc2626':t&&lowStock(p)?'color:#d97706':''}">${t?q:'—'}</td><td class="num">${t?Number(p.minst||0):'—'}</td><td class="num">${p.cost?m(p.cost):''}</td><td class="num">${t&&p.cost?m(q*Number(p.cost)):''}</td><td class="acc">${t?b('stin',p.id,'＋','Entrada','org')+b('stout',p.id,'−','Salida')+b('stset',p.id,'Fijar','Fijar existencia')+b('sthist',p.id,'📋','Historial'):b('sttrk',p.id,'Controlar','Controlar existencias')}${codes(p.barcode).length?b('lbl',p.id,'🏷️','Etiqueta con código de barras'):''}${b('invdel',p.id,'🗑️','Eliminar producto','red')}</td></tr>`}).join('')+'</tbody></table></div>'+pager('ipg',invp,total);
 }
 function invV(){
   const mine=S.prods.filter(p=>p.biz===bid&&p.track),low=mine.filter(lowStock).length,out=mine.filter(p=>Number(p.stock)<=0).length,val=mine.reduce((a,p)=>a+Number(p.stock)*Number(p.cost||0),0);
@@ -1319,7 +1339,7 @@ function adminV(){
     if(sc)h+='<div class="row" style="justify-content:flex-start;margin-bottom:8px"><button type="button" class="btn sm" data-a="genall">✨ Generar códigos faltantes</button><button type="button" class="btn sec sm" data-a="lbl" data-v="">🏷️ Todas las etiquetas</button></div>';
     h+=`<div class="mu" style="margin-bottom:8px">Mostrando ${visSP.length} de ${SP.length} productos</div>`;
     h+=tbl(['Producto','Precio','Categoría','Stock','Acciones'],visSP.map(p=>{const bt=(a,t,l,c)=>`<button type="button" class="btn ${c||'sec'} sm" data-a="${a}" data-v="${esc(p.id)}" title="${l}" aria-label="${l}">${t}</button>`;
-      return [`<b>${esc(p.name)}</b>${sc?'':'<br><small>'+esc((S.biz.find(x=>x.id===p.biz)||{}).name||'—')+'</small>'}`,m(p.price),esc(p.cat||'General'),p.track?Number(p.stock):'—',
+      return [`${mini(p)}<b>${esc(p.name)}</b>${sc?'':'<br><small>'+esc((S.biz.find(x=>x.id===p.biz)||{}).name||'—')+'</small>'}`,m(p.price),esc(p.cat||'General'),p.track?Number(p.stock):'—',
       (imgSrc(p)?bt('dlprodimg','⬇','Descargar foto'):'')+bt('tvis',p.visible===false?'🚫':'👁','Mostrar u ocultar del catálogo')+bt('toff',p.off?'⛔':'✅','Disponible o agotado')+bt('eprod','✏️','Editar')+(sc&&codes(p.barcode).length?bt('lbl','🏷️','Etiqueta'):'')+bt('dprod','🗑️','Borrar','red')]}));
     h+=pager('amore',alim/30,Math.ceil(SP.length/30));
   }
@@ -1639,13 +1659,11 @@ document.addEventListener('click',async e=>{
     if(error){toast(error.message);return}await loadBilling();toast('Abono registrado ✓');render()}
   else if(a==='ddel'){if(!confirm('¿Eliminar esta deuda? Los abonos ya anotados como gasto se conservan.'))return;const c1=await ensureSb();const {error}=await c1.from('debts').delete().eq('id',v);if(error){toast(error.message);return}await loadBilling();render()}
   else if(a==='cscan'){startScan(code=>{const p=byCode(code);if(p){addCompra(p);return false}
-      const el=document.getElementById('cnm');toast('Código nuevo '+code+': escribe el nombre, costo y precio');if(el){el.value='';el.dataset.code=code}return true},'📷 Escanear productos de la compra');return}
+      cCode=code;cNew=true;toast('Código nuevo: escribe nombre, costo y precio');render();return true},'📷 Escanear productos de la compra');return}
+  else if(a==='cpick'){const p=S.prods.find(x=>x.id===v&&x.biz===bid);if(p){cq='';addCompra(p)}}
   else if(a==='cadd'){const name=val('cnm').trim(),qty=parseFloat(val('cqt')),cost=parseFloat(val('cco')),price=parseFloat(val('cpr'));
-    const p=byCode(name)||S.prods.find(x=>x.biz===bid&&x.name.toLowerCase()===name.toLowerCase());
-    if(!p&&/^\d{6,}$/.test(name)){toast('Ese código no está registrado: escribe el nombre del producto');const el=document.getElementById('cnm');el.dataset.code=name;el.value='';return}
-    if(!name||!(qty>0)||!(cost>=0)){toast('Escribe producto, cantidad y costo');return}
-    if(!p&&!(price>0)){toast('Es un producto nuevo: escribe el precio de venta');return}
-    compra.push({pid:p?p.id:null,name:p?p.name:name,qty,cost,price:price>0?price:null,code:p?null:document.getElementById('cnm').dataset.code||null});render()}
+    if(!name||!(qty>0)||!(cost>=0)||!(price>0)){toast('Escribe nombre, cantidad, costo y precio');return}
+    compra.push({pid:null,name,qty,cost,price,code:cCode||null});cCode='';cNew=false;render()}
   else if(a==='cdel'){compra.splice(+v,1);render()}
   else if(a==='csave'){if(cBusy||!compra.length)return;if(!cprov.trim()){toast('Escribe el proveedor');return}
     cBusy=true;try{const c1=await ensureSb();const {error}=await c1.rpc('register_purchase',{supplier:cprov.trim(),pay:cpay,items:compra});
