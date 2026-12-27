@@ -315,14 +315,30 @@ function contaHtml(){
   const bar=(n,c)=>`<div title="${m(n)}" style="width:14px;height:${Math.round(n/top*110)}px;background:${c};border-radius:4px 4px 0 0"></div>`;
   let h=contaBase()+`<div class="card" style="margin-top:12px"><b>📊 Últimos 6 meses</b><div class="mu">🟩 Ventas · 🟥 Gastos</div><div style="display:flex;justify-content:space-around;align-items:flex-end;height:140px">${R.map(r=>`<div style="text-align:center"><div style="display:flex;gap:2px;align-items:flex-end;justify-content:center">${bar(r.v,'#059669')}${bar(r.g,'#dc2626')}</div><small>${r.k.slice(5)}/${r.k.slice(2,4)}</small></div>`).join('')}</div></div>
   <button type="button" class="btn sec big" style="margin-top:12px" data-a="cexp">📤 Exportar el mes a Excel</button>`;
-  if(deudaErr)return h+'<div class="card">Para las deudas, ejecuta deudas.sql en Supabase. ('+esc(deudaErr)+')</div>';
-  h+=`<div class="card" style="margin-bottom:12px"><b>➕ Nueva deuda</b><label>Tipo</label><select id="dk"><option value="pagar">Yo debo (proveedor)</option><option value="cobrar">Me deben (fiado)</option></select><label>Persona o tienda</label><input id="dw" maxlength="60"><label>Monto</label><input id="dm" type="number" min="0.01" step="0.01" inputmode="decimal"><button type="button" class="btn big" data-a="dadd">Guardar deuda</button></div>`;
-  for(const [k,t] of [['pagar','🔴 Por pagar'],['cobrar','🟢 Por cobrar']]){
-    const l=deudas.filter(d=>d.kind===k),left=d=>cur2(d.amount-d.paid);
-    h+=`<h3>${t}: ${m(l.reduce((a,d)=>a+left(d),0))}</h3>`+l.map(d=>`<div class="card" style="margin-bottom:8px"><b>${esc(d.who)}</b><div class="mu">Total ${m(d.amount)} · Abonado ${m(d.paid)} · <b>Falta ${m(left(d))}</b></div>${left(d)>0?`<input id="ab${esc(d.id)}" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Monto del abono"><button type="button" class="btn sm" data-a="dpay" data-v="${esc(d.id)}">Abonar</button> <button type="button" class="btn sec sm" data-a="dfull" data-v="${esc(d.id)}">✅ Pagar completa</button> `:'✅ Pagada '}<button type="button" class="btn red sm" data-a="ddel" data-v="${esc(d.id)}">🗑️</button></div>`).join('');
-  }
   return h;
 }
+function deudaHtml(k){
+  if(deudaErr)return '<div class="card">Ejecuta deudas.sql en Supabase. ('+esc(deudaErr)+')</div>';
+  const P=k==='pagar',left=d=>cur2(d.amount-d.paid),l=deudas.filter(d=>d.kind===k).sort((a,b)=>(left(b)>0)-(left(a)>0)||a.who.localeCompare(b.who));
+  const by={};l.forEach(d=>{const w=d.who.split(' · ')[0];if(left(d)>0)by[w]=cur2((by[w]||0)+left(d))});
+  return `<div class="card stat">Total ${P?'por pagar':'por cobrar'}<b>${m(l.reduce((a,d)=>a+left(d),0))}</b></div>
+  <div class="card" style="margin:12px 0"><b>${P?'Saldo por proveedor':'Saldo por cliente'}</b>${Object.entries(by).map(([w,n])=>`<div class="row"><span>${esc(w)}</span><b>${m(n)}</b></div>`).join('')||'<p class="mu">Sin saldos pendientes.</p>'}</div>
+  <details class="card" style="margin-bottom:12px"><summary><b>➕ Agregar deuda a mano</b></summary><input id="dk" type="hidden" value="${k}"><label>${P?'Proveedor':'Cliente'}</label><input id="dw" maxlength="60"><label>Monto</label><input id="dm" type="number" min="0.01" step="0.01" inputmode="decimal"><button type="button" class="btn big" data-a="dadd">Guardar</button></details>`
+  +l.map(d=>`<div class="card" style="margin-bottom:8px"><b>${esc(d.who)}</b><div class="mu">${new Date(d.created_at).toLocaleDateString('es-HN')} · Total ${m(d.amount)} · Abonado ${m(d.paid)} · <b>Falta ${m(left(d))}</b></div>${left(d)>0?`<input id="ab${esc(d.id)}" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Monto del abono"><button type="button" class="btn sm" data-a="dpay" data-v="${esc(d.id)}">Abonar</button> <button type="button" class="btn sec sm" data-a="dfull" data-v="${esc(d.id)}">✅ Pagar completa</button> `:'✅ Pagada '}<button type="button" class="btn red sm" data-a="ddel" data-v="${esc(d.id)}">🗑️</button></div>`).join('');
+}
+/* compras: al guardar, la base de datos carga las existencias */
+let compra=[],cprov='',cpay='contado',compras=[],compraErr='',cBusy=false;
+function compraHtml(){
+  if(compraErr)return '<div class="card">Ejecuta compras.sql en Supabase. ('+esc(compraErr)+')</div>';
+  const t=compra.reduce((a,x)=>a+x.qty*x.cost,0);
+  return `<div class="card"><b>📥 Compra nueva</b><label>Proveedor</label><input id="cpv" maxlength="60" value="${esc(cprov)}"><label>Forma de pago</label><select id="cpg"><option value="contado">Contado</option><option value="credito" ${cpay==='credito'?'selected':''}>Crédito (queda por pagar)</option></select>
+  <label>Producto (elige uno o escribe uno nuevo)</label><input id="cnm" list="cnl" autocomplete="off" maxlength="120"><datalist id="cnl"></datalist><label>Cantidad</label><input id="cqt" type="number" min="0.01" step="0.01" inputmode="decimal"><label>Costo unitario</label><input id="cco" type="number" min="0" step="0.01" inputmode="decimal"><label>Precio de venta (obligatorio si es nuevo)</label><input id="cpr" type="number" min="0" step="0.01" inputmode="decimal"><button type="button" class="btn sec big" data-a="cadd">➕ Agregar a la compra</button></div>
+  ${compra.length?'<div class="card wrap" style="margin-top:12px"><table><tr><th>Producto</th><th>Cant.</th><th>Costo</th><th></th></tr>'+compra.map((x,i)=>`<tr><td>${esc(x.name)}${x.pid?'':' <small>(nuevo)</small>'}</td><td>${x.qty}</td><td>${m(x.cost)}</td><td><button type="button" class="btn red sm" data-a="cdel" data-v="${i}">✕</button></td></tr>`).join('')+`</table><button type="button" class="btn big" data-a="csave">✅ Guardar compra · ${m(t)}</button></div>`:''}
+  <h3>Últimas compras</h3>`+(compras.map(c=>`<div class="card" style="margin-bottom:8px"><div class="row"><b>${esc(c.supplier)}</b><b>${m(c.total)}</b></div><div class="mu">${new Date(c.created_at).toLocaleDateString('es-HN')} · ${c.pay==='credito'?'Crédito':'Contado'} · ${esc(c.items.map(x=>x.qty+' × '+x.name).join(', '))}</div></div>`).join('')||'<div class="card">Todavía no hay compras.</div>');
+}
+addEventListener('input',e=>{const t=e.target;
+  if(t.id==='cpv')cprov=t.value;else if(t.id==='cpg')cpay=t.value;
+  else if(t.id==='cnm'){const q=t.value.toLowerCase(),o=document.getElementById('cnl');if(o)o.innerHTML=S.prods.filter(p=>p.biz===bid&&p.name.toLowerCase().includes(q)).slice(0,20).map(p=>`<option value="${esc(p.name)}">`).join('')}});
 function expMes(){
   const mes=cmes||ym(new Date()),q=v=>{v=String(v);if(/^[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
   const rows=[['Fecha','Tipo','Detalle','Ingreso','Gasto']];
@@ -414,7 +430,8 @@ async function loadBilling(){
   bset=a.data||null;binv=b.data||[];
   const k=await c.from('cash_sessions').select('*').eq('biz',String(bid)).order('opened_at',{ascending:false}).limit(8);cajas=k.data||[];cajaErr=k.error?k.error.message:'';
   const g=await c.from('expenses').select('*').eq('biz',String(bid)).order('spent_on',{ascending:false}).limit(1000);gastos=g.data||[];gastoErr=g.error?g.error.message:'';
-  const dd=await c.from('debts').select('*').eq('biz',String(bid)).order('created_at',{ascending:false});deudas=dd.data||[];deudaErr=dd.error?dd.error.message:'';bcust=d.data||[];holds=loadHolds();
+  const dd=await c.from('debts').select('*').eq('biz',String(bid)).order('created_at',{ascending:false});deudas=dd.data||[];deudaErr=dd.error?dd.error.message:'';
+  const cc=await c.from('purchases').select('*').eq('biz',String(bid)).order('created_at',{ascending:false}).limit(30);compras=cc.data||[];compraErr=cc.error?cc.error.message:'';bcust=d.data||[];holds=loadHolds();
 }
 function landingHtml(){
   return `<div class="hero" style="padding:28px 20px"><h2>Facturación y catálogo en línea para tu negocio</h2><p>Emite facturas, controla tus ventas y comparte tu catálogo con un enlace propio.</p></div><div class="card"><b>¿Ya tienes usuario?</b><p class="mu">Toca ☰ y entra con tu usuario y contraseña.</p><button type="button" class="btn org" data-a="menu">Iniciar sesión</button></div><br><div class="card">${devReq()}</div>`;
@@ -1235,7 +1252,7 @@ function itemRow(o,i){
   return `<div class="row" style="justify-content:flex-start;gap:8px;margin:5px 0;flex-wrap:nowrap">${th}<span style="min-width:0">${esc(i.n)} × ${nm}<br><span class="mu">${m(i.price)} c/u</span></span></div>`;
 }
 function adminV(){
-  const sc=role==='biz'?bid:null;const T=sc?[['res','💰 Caja'],['fac','🧾 Vender'],['prod','📦 Productos'],['inv','🗃️ Inventario'],['cat','🏷️ Categorías'],['ped','🛒 Pedidos'],['con','📒 Contabilidad'],['aj','⚙️ Configuración']]:[['res','📊 Resumen'],['biz','🏪 Negocios'],['usr','👥 Usuarios'],['prod','📦 Productos'],['cat','🏷️ Categorías'],['ped','🧾 Pedidos'],['aj','⚙️ Configuración']];const OR=orders.filter(o=>!sc||o.biz===sc),SB=S.biz.filter(b=>!sc||b.id===sc),SP=S.prods.filter(p=>!sc||p.biz===sc);
+  const sc=role==='biz'?bid:null;const T=sc?[['res','💰 Caja'],['fac','🧾 Vender'],['prod','📦 Productos'],['inv','🗃️ Inventario'],['cat','🏷️ Categorías'],['ped','🛒 Pedidos'],['com','📥 Compras'],['cxp','🔴 Por pagar'],['cxc','🟢 Por cobrar'],['con','📒 Contabilidad'],['aj','⚙️ Configuración']]:[['res','📊 Resumen'],['biz','🏪 Negocios'],['usr','👥 Usuarios'],['prod','📦 Productos'],['cat','🏷️ Categorías'],['ped','🧾 Pedidos'],['aj','⚙️ Configuración']];const OR=orders.filter(o=>!sc||o.biz===sc),SB=S.biz.filter(b=>!sc||b.id===sc),SP=S.prods.filter(p=>!sc||p.biz===sc);
   let h=(sc?'<h3 style="margin:0 0 8px">🏪 Panel de '+esc((S.biz.find(b=>b.id===sc)||{}).name)+'</h3>':'<h3 style="margin:0 0 8px">⚙️ Módulo de administrador</h3>')+(atab!=='menu'?'<button type="button" class="btn sec big" data-a="atab" data-v="menu">⬅ Menú</button><h3>'+((T.find(x=>x[0]===atab)||[])[1]||'')+'</h3>':'<div class="menu">'+T.map(([k,l])=>`<button type="button" class="tab ${atab===k?'on':''}" data-a="atab" data-v="${k}"><i>${l.split(' ')[0]}</i>${l.slice(l.indexOf(' ')+1)}</button>`).join('')+(sc?'<button type="button" class="tab" data-a="fb" data-v="'+esc(sc)+'"><i>🏬</i>Mi tienda</button>':'')+'</div>');
   if(sbStatus==='online')h+=atab!=='aj'?'':'<div class="note" style="border-left-color:var(--ok)">🟢 Conectado a Supabase <button class="btn sec sm" style="margin-left:8px" data-a="sync">Sincronizar ahora</button></div>';
   else if(atab!=='aj'){}
@@ -1303,6 +1320,8 @@ function adminV(){
     }
   }
   if(sc&&atab==='con')h+=contaHtml();
+  if(sc&&atab==='com')h+=compraHtml();
+  if(sc&&(atab==='cxp'||atab==='cxc'))h+=deudaHtml(atab==='cxp'?'pagar':'cobrar');
   if(sc&&atab==='aj'){const bn=(S.biz.find(b=>b.id===sc)||{}).name;h+=`<div class="card" style="margin-bottom:12px"><label>Nombre del negocio</label><input id="bzn" maxlength="60" value="${esc(bn||'')}"><button type="button" class="btn" data-a="bzsave">Guardar nombre</button></div>`}
   if(sc&&atab==='aj')h+=`<div class="card row" style="margin-bottom:10px"><span><b>Importar / exportar</b><br><span class="mu">Archivo CSV (se abre en Excel). Columnas: nombre, precio, categoria, descripcion, agotado, imagen${sc?'':', negocio'}.</span></span><span><button class="btn sec sm" data-a="exp">Exportar</button> <label class="btn sec sm" style="display:inline-block;cursor:pointer">Importar<input type="file" id="imf" data-a="imp" accept=".csv,text/csv,text/plain" style="display:none"></label></span></div>`;
   if(atab==='aj'&&!sc){
@@ -1599,6 +1618,15 @@ document.addEventListener('click',async e=>{
     const c1=await ensureSb();const {error}=await c1.rpc('pay_debt',{debt_id:d.id,pay:n});
     if(error){toast(error.message);return}await loadBilling();toast('Abono registrado ✓');render()}
   else if(a==='ddel'){if(!confirm('¿Eliminar esta deuda? Los abonos ya anotados como gasto se conservan.'))return;const c1=await ensureSb();const {error}=await c1.from('debts').delete().eq('id',v);if(error){toast(error.message);return}await loadBilling();render()}
+  else if(a==='cadd'){const name=val('cnm').trim(),qty=parseFloat(val('cqt')),cost=parseFloat(val('cco')),price=parseFloat(val('cpr'));
+    const p=S.prods.find(x=>x.biz===bid&&x.name.toLowerCase()===name.toLowerCase());
+    if(!name||!(qty>0)||!(cost>=0)){toast('Escribe producto, cantidad y costo');return}
+    if(!p&&!(price>0)){toast('Es un producto nuevo: escribe el precio de venta');return}
+    compra.push({pid:p?p.id:null,name:p?p.name:name,qty,cost,price:price>0?price:null});render()}
+  else if(a==='cdel'){compra.splice(+v,1);render()}
+  else if(a==='csave'){if(cBusy||!compra.length)return;if(!cprov.trim()){toast('Escribe el proveedor');return}
+    cBusy=true;try{const c1=await ensureSb();const {error}=await c1.rpc('register_purchase',{supplier:cprov.trim(),pay:cpay,items:compra});
+    if(error){toast(error.message);return}compra=[];cprov='';cpay='contado';await loadCatalog();await loadBilling();toast('Compra guardada y existencias cargadas ✓');render()}finally{cBusy=false}}
   else if(a==='binv'){const iv=binv.find(x=>x.id===v);if(iv)openInv(iv);return}
   else if(a==='invx'){closeInv();return}
   else if(a==='invprint'){document.body.classList.add('printing');window.print();setTimeout(()=>document.body.classList.remove('printing'),600);return}
