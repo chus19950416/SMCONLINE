@@ -214,6 +214,25 @@ main:has(.pbar .pbd){padding-bottom:380px}
 .cpk span:nth-of-type(1):not(.mini-img),.cpk .mini-img+span{flex:1}
 .cpk b{font-size:24px;color:var(--prim,#047857)}
 @media(max-width:760px){.mini-img{width:26px;height:26px;line-height:26px;margin-right:4px}.xt input{width:52px}}
+/* una fila = un solo renglón */
+.xls th,.xls td,.xt th,.xt td,.wrap th,.wrap td{white-space:nowrap!important;overflow-wrap:normal!important;vertical-align:middle;padding:4px 6px!important;font-size:13px}
+.xls .nom,.xt td:first-child{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.xls .acc .btn,.xt .btn{display:inline-block;min-height:30px!important;margin:0 1px;padding:2px 8px!important;font-size:13px!important}
+.xls .mini-img,.xt .mini-img{width:26px;height:26px;line-height:26px}
+.xt input{min-height:30px!important;height:30px;margin:0 2px 0 0}
+@media(max-width:760px){
+.xls th,.xls td,.xt th,.xt td,.wrap th,.wrap td{padding:3px 2px!important;font-size:11px}
+.xls .nom,.xt td:first-child{max-width:130px}
+.xls tr>:nth-child(4){width:34px}
+.xls tr>:nth-child(8){width:172px}
+.xls .acc{padding:2px 0!important}
+.xls .acc .btn{width:27px!important;min-width:27px!important;min-height:28px!important;margin:0;padding:0!important;font-size:12px!important}
+.xls .acc .btn[data-a="stset"]{font-size:9px!important}
+.xls .acc .btn[data-a="sttrk"]{width:100%!important}
+.xls .mini-img,.xt .mini-img{width:22px;height:22px;line-height:22px;margin-right:3px}
+.xt .btn{min-width:28px;padding:2px 5px!important;font-size:11px!important}
+.xt input{width:46px;padding:2px 3px}
+}
 </style>
 <style id="tema">
 /* ===== Diseño simple: letras y botones grandes ===== */
