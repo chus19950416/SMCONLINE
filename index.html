@@ -303,7 +303,35 @@ function dayHtml(){
 let gastos=[],gastoErr='',cmes='';
 const hoyISO=()=>{const d=new Date();return ym(d)+'-'+String(d.getDate()).padStart(2,'0')};
 const CATG=['Compra de mercadería','Alquiler','Sueldos','Servicios (luz, agua, internet)','Transporte','Impuestos','Otros'];
+/* deudas con abonos, gráfica de 6 meses y exportación */
+let deudas=[],deudaErr='';
+const cur2=n=>Math.round(n*100)/100;
 function contaHtml(){
+  const mes=cmes||ym(new Date()),[Y,M]=mes.split('-').map(Number);
+  const R=[...Array(6)].map((_,i)=>{const k=ym(new Date(Y,M-6+i,1));return{k,
+    v:binv.filter(x=>x.status!=='anulada'&&ym(x.issued_at)===k).reduce((a,x)=>a+Number(x.total),0),
+    g:gastos.filter(x=>x.spent_on.slice(0,7)===k).reduce((a,x)=>a+Number(x.amount),0)}});
+  const top=Math.max(1,...R.map(r=>Math.max(r.v,r.g)));
+  const bar=(n,c)=>`<div title="${m(n)}" style="width:14px;height:${Math.round(n/top*110)}px;background:${c};border-radius:4px 4px 0 0"></div>`;
+  let h=contaBase()+`<div class="card" style="margin-top:12px"><b>📊 Últimos 6 meses</b><div class="mu">🟩 Ventas · 🟥 Gastos</div><div style="display:flex;justify-content:space-around;align-items:flex-end;height:140px">${R.map(r=>`<div style="text-align:center"><div style="display:flex;gap:2px;align-items:flex-end;justify-content:center">${bar(r.v,'#059669')}${bar(r.g,'#dc2626')}</div><small>${r.k.slice(5)}/${r.k.slice(2,4)}</small></div>`).join('')}</div></div>
+  <button type="button" class="btn sec big" style="margin-top:12px" data-a="cexp">📤 Exportar el mes a Excel</button>`;
+  if(deudaErr)return h+'<div class="card">Para las deudas, ejecuta deudas.sql en Supabase. ('+esc(deudaErr)+')</div>';
+  h+=`<div class="card" style="margin-bottom:12px"><b>➕ Nueva deuda</b><label>Tipo</label><select id="dk"><option value="pagar">Yo debo (proveedor)</option><option value="cobrar">Me deben (fiado)</option></select><label>Persona o tienda</label><input id="dw" maxlength="60"><label>Monto</label><input id="dm" type="number" min="0.01" step="0.01" inputmode="decimal"><button type="button" class="btn big" data-a="dadd">Guardar deuda</button></div>`;
+  for(const [k,t] of [['pagar','🔴 Por pagar'],['cobrar','🟢 Por cobrar']]){
+    const l=deudas.filter(d=>d.kind===k),left=d=>cur2(d.amount-d.paid);
+    h+=`<h3>${t}: ${m(l.reduce((a,d)=>a+left(d),0))}</h3>`+l.map(d=>`<div class="card" style="margin-bottom:8px"><b>${esc(d.who)}</b><div class="mu">Total ${m(d.amount)} · Abonado ${m(d.paid)} · <b>Falta ${m(left(d))}</b></div>${left(d)>0?`<input id="ab${esc(d.id)}" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Monto del abono"><button type="button" class="btn sm" data-a="dpay" data-v="${esc(d.id)}">Abonar</button> <button type="button" class="btn sec sm" data-a="dfull" data-v="${esc(d.id)}">✅ Pagar completa</button> `:'✅ Pagada '}<button type="button" class="btn red sm" data-a="ddel" data-v="${esc(d.id)}">🗑️</button></div>`).join('');
+  }
+  return h;
+}
+function expMes(){
+  const mes=cmes||ym(new Date()),q=v=>{v=String(v);if(/^[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+  const rows=[['Fecha','Tipo','Detalle','Ingreso','Gasto']];
+  binv.filter(x=>x.status!=='anulada'&&ym(x.issued_at)===mes).forEach(x=>rows.push([new Date(x.issued_at).toLocaleDateString('es-HN'),'Venta',x.number+' '+(x.customer_name||''),x.total,'']));
+  gastos.filter(x=>x.spent_on.slice(0,7)===mes).forEach(x=>rows.push([x.spent_on,x.category,x.detail,'',x.amount]));
+  const u=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'})),l=document.createElement('a');
+  l.href=u;l.download='contabilidad-'+mes+'.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
+}
+function contaBase(){
   if(gastoErr)return '<div class="card">No se pudo leer la contabilidad. Ejecuta contabilidad.sql en Supabase. ('+esc(gastoErr)+')</div>';
   const mes=cmes||ym(new Date()),V=binv.filter(i=>i.status!=='anulada'&&ym(i.issued_at)===mes),G=gastos.filter(x=>x.spent_on.slice(0,7)===mes);
   const tv=V.reduce((a,i)=>a+Number(i.total),0),tg=G.reduce((a,x)=>a+Number(x.amount),0),u=tv-tg,by={};
@@ -375,7 +403,8 @@ async function loadBilling(){
   const [a,b,d]=await Promise.all([c.from('billing_settings').select('*').maybeSingle(),c.from('invoices').select('*').order('issued_at',{ascending:false}).limit(1000),c.from('customers').select('*').order('name')]);
   bset=a.data||null;binv=b.data||[];
   const k=await c.from('cash_sessions').select('*').eq('biz',String(bid)).order('opened_at',{ascending:false}).limit(8);cajas=k.data||[];cajaErr=k.error?k.error.message:'';
-  const g=await c.from('expenses').select('*').eq('biz',String(bid)).order('spent_on',{ascending:false}).limit(1000);gastos=g.data||[];gastoErr=g.error?g.error.message:'';bcust=d.data||[];holds=loadHolds();
+  const g=await c.from('expenses').select('*').eq('biz',String(bid)).order('spent_on',{ascending:false}).limit(1000);gastos=g.data||[];gastoErr=g.error?g.error.message:'';
+  const dd=await c.from('debts').select('*').eq('biz',String(bid)).order('created_at',{ascending:false});deudas=dd.data||[];deudaErr=dd.error?dd.error.message:'';bcust=d.data||[];holds=loadHolds();
 }
 function landingHtml(){
   return `<div class="hero" style="padding:28px 20px"><h2>Facturación y catálogo en línea para tu negocio</h2><p>Emite facturas, controla tus ventas y comparte tu catálogo con un enlace propio.</p></div><div class="card"><b>¿Ya tienes usuario?</b><p class="mu">Toca ☰ y entra con tu usuario y contraseña.</p><button type="button" class="btn org" data-a="menu">Iniciar sesión</button></div><br><div class="card">${devReq()}</div>`;
@@ -1546,6 +1575,16 @@ document.addEventListener('click',async e=>{
   else if(a==='bzsave'){const nm=val('bzn').trim();if(!nm){toast('Escribe el nombre');return}
     const c1=await ensureSb();const {error}=await c1.rpc('rename_my_business',{new_name:nm});
     if(error){toast('Ejecuta negocio.sql en Supabase. '+error.message);return}await loadCatalog();toast('Nombre actualizado ✓');render()}
+  else if(a==='cexp'){expMes();return}
+  else if(a==='dadd'){const n=parseFloat(val('dm')),who=val('dw').trim();if(!who||!(n>0)){toast('Escribe el nombre y el monto');return}
+    const c1=await ensureSb();const {error}=await c1.from('debts').insert({biz:String(bid),kind:val('dk'),who,amount:n});
+    if(error){toast(error.message);return}await loadBilling();toast('Deuda guardada ✓');render()}
+  else if(a==='dpay'||a==='dfull'){const d=deudas.find(x=>String(x.id)===v);if(!d)return;const left=cur2(d.amount-d.paid);
+    const n=a==='dfull'?left:parseFloat(val('ab'+v));if(!(n>0)||n>left){toast('El abono debe ser entre 0 y '+m(left));return}
+    if(a==='dfull'&&!confirm('¿Pagar completa: '+m(left)+'?'))return;
+    const c1=await ensureSb();const {error}=await c1.rpc('pay_debt',{debt_id:d.id,pay:n});
+    if(error){toast(error.message);return}await loadBilling();toast('Abono registrado ✓');render()}
+  else if(a==='ddel'){if(!confirm('¿Eliminar esta deuda? Los abonos ya anotados como gasto se conservan.'))return;const c1=await ensureSb();const {error}=await c1.from('debts').delete().eq('id',v);if(error){toast(error.message);return}await loadBilling();render()}
   else if(a==='binv'){const iv=binv.find(x=>x.id===v);if(iv)openInv(iv);return}
   else if(a==='invx'){closeInv();return}
   else if(a==='invprint'){document.body.classList.add('printing');window.print();setTimeout(()=>document.body.classList.remove('printing'),600);return}
