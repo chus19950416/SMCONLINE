@@ -195,6 +195,13 @@ main:has(.pbar .pbd){padding-bottom:380px}
 .xls .acc .btn[data-a="stset"]{font-size:10px}
 .xls .acc .btn[data-a="sttrk"]{width:100%;font-size:12px}
 }
+.xt{overflow-x:auto;background:var(--card);border:1px solid var(--bd)}
+.xt table,.wrap table{border-collapse:collapse;width:100%;font-size:14px}
+.xt th,.xt td,.wrap th,.wrap td{border:1px solid var(--bd);padding:6px 8px;text-align:left}
+.xt th,.wrap th{background:var(--soft)}
+.xt input{width:90px;margin:0 4px 0 0;min-height:36px!important;padding:4px 6px}
+.xt .btn{margin:1px;min-height:36px;padding:4px 8px}
+@media(max-width:760px){.xt table,.wrap table{font-size:12px}.xt th,.xt td,.wrap th,.wrap td{padding:4px}.xt input{width:62px}}
 </style>
 <style id="tema">
 /* ===== Diseño simple: letras y botones grandes ===== */
@@ -324,17 +331,28 @@ function deudaHtml(k){
   return `<div class="card stat">Total ${P?'por pagar':'por cobrar'}<b>${m(l.reduce((a,d)=>a+left(d),0))}</b></div>
   <div class="card" style="margin:12px 0"><b>${P?'Saldo por proveedor':'Saldo por cliente'}</b>${Object.entries(by).map(([w,n])=>`<div class="row"><span>${esc(w)}</span><b>${m(n)}</b></div>`).join('')||'<p class="mu">Sin saldos pendientes.</p>'}</div>
   <details class="card" style="margin-bottom:12px"><summary><b>➕ Agregar deuda a mano</b></summary><input id="dk" type="hidden" value="${k}"><label>${P?'Proveedor':'Cliente'}</label><input id="dw" maxlength="60"><label>Monto</label><input id="dm" type="number" min="0.01" step="0.01" inputmode="decimal"><button type="button" class="btn big" data-a="dadd">Guardar</button></details>`
-  +l.map(d=>`<div class="card" style="margin-bottom:8px"><b>${esc(d.who)}</b><div class="mu">${new Date(d.created_at).toLocaleDateString('es-HN')} · Total ${m(d.amount)} · Abonado ${m(d.paid)} · <b>Falta ${m(left(d))}</b></div>${left(d)>0?`<input id="ab${esc(d.id)}" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Monto del abono"><button type="button" class="btn sm" data-a="dpay" data-v="${esc(d.id)}">Abonar</button> <button type="button" class="btn sec sm" data-a="dfull" data-v="${esc(d.id)}">✅ Pagar completa</button> `:'✅ Pagada '}<button type="button" class="btn red sm" data-a="ddel" data-v="${esc(d.id)}">🗑️</button></div>`).join('');
+  +tbl([P?'Proveedor':'Cliente','Fecha','Total','Abonado','Falta','Abono'],l.map(d=>[esc(d.who),new Date(d.created_at).toLocaleDateString('es-HN'),m(d.amount),m(d.paid),'<b>'+m(left(d))+'</b>',
+    (left(d)>0?`<input id="ab${esc(d.id)}" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Monto"><button type="button" class="btn sm" data-a="dpay" data-v="${esc(d.id)}">Abonar</button><button type="button" class="btn sec sm" data-a="dfull" data-v="${esc(d.id)}">Pagar todo</button>`:'✅ Pagada ')+`<button type="button" class="btn red sm" data-a="ddel" data-v="${esc(d.id)}">🗑️</button>`]));
 }
 /* compras: al guardar, la base de datos carga las existencias */
 let compra=[],cprov='',cpay='contado',compras=[],compraErr='',cBusy=false;
+const tbl=(h,rows)=>rows.length?'<div class="wrap xt" style="margin-bottom:12px"><table><tr>'+h.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</table></div>':'<div class="card">Sin registros.</div>';
+const byCode=c=>S.prods.find(p=>p.biz===bid&&hasCode(p,c));
+/* cada lectura suma 1, como en la factura */
+function addCompra(p){
+  const x=compra.find(l=>l.pid===p.id);
+  if(x)x.qty=cur2(x.qty+1);else compra.push({pid:p.id,name:p.name,qty:1,cost:Number(p.cost)||0,price:null});
+  toast('+1 '+p.name);render();
+}
+addEventListener('change',e=>{const t=e.target,x=compra[t.dataset&&t.dataset.ci];if(!x)return;const n=parseFloat(t.value);if(n>0||(t.dataset.k==='cost'&&n===0))x[t.dataset.k]=n;render()});
+addEventListener('keydown',e=>{if(e.target.id!=='cnm'||e.key!=='Enter')return;e.preventDefault();const p=byCode(e.target.value.trim());if(p){e.target.value='';addCompra(p);document.getElementById('cnm').focus()}});
 function compraHtml(){
   if(compraErr)return '<div class="card">Ejecuta compras.sql en Supabase. ('+esc(compraErr)+')</div>';
   const t=compra.reduce((a,x)=>a+x.qty*x.cost,0);
   return `<div class="card"><b>📥 Compra nueva</b><label>Proveedor</label><input id="cpv" maxlength="60" value="${esc(cprov)}"><label>Forma de pago</label><select id="cpg"><option value="contado">Contado</option><option value="credito" ${cpay==='credito'?'selected':''}>Crédito (queda por pagar)</option></select>
-  <label>Producto (elige uno o escribe uno nuevo)</label><input id="cnm" list="cnl" autocomplete="off" maxlength="120"><datalist id="cnl"></datalist><label>Cantidad</label><input id="cqt" type="number" min="0.01" step="0.01" inputmode="decimal"><label>Costo unitario</label><input id="cco" type="number" min="0" step="0.01" inputmode="decimal"><label>Precio de venta (obligatorio si es nuevo)</label><input id="cpr" type="number" min="0" step="0.01" inputmode="decimal"><button type="button" class="btn sec big" data-a="cadd">➕ Agregar a la compra</button></div>
-  ${compra.length?'<div class="card wrap" style="margin-top:12px"><table><tr><th>Producto</th><th>Cant.</th><th>Costo</th><th></th></tr>'+compra.map((x,i)=>`<tr><td>${esc(x.name)}${x.pid?'':' <small>(nuevo)</small>'}</td><td>${x.qty}</td><td>${m(x.cost)}</td><td><button type="button" class="btn red sm" data-a="cdel" data-v="${i}">✕</button></td></tr>`).join('')+`</table><button type="button" class="btn big" data-a="csave">✅ Guardar compra · ${m(t)}</button></div>`:''}
-  <h3>Últimas compras</h3>`+(compras.map(c=>`<div class="card" style="margin-bottom:8px"><div class="row"><b>${esc(c.supplier)}</b><b>${m(c.total)}</b></div><div class="mu">${new Date(c.created_at).toLocaleDateString('es-HN')} · ${c.pay==='credito'?'Crédito':'Contado'} · ${esc(c.items.map(x=>x.qty+' × '+x.name).join(', '))}</div></div>`).join('')||'<div class="card">Todavía no hay compras.</div>');
+  <button type="button" class="btn big" data-a="cscan">📷 Escanear código de barras</button><label>Producto (escribe el nombre o el código y pulsa Enter)</label><input id="cnm" list="cnl" autocomplete="off" maxlength="120"><datalist id="cnl"></datalist><label>Cantidad</label><input id="cqt" type="number" min="0.01" step="0.01" inputmode="decimal"><label>Costo unitario</label><input id="cco" type="number" min="0" step="0.01" inputmode="decimal"><label>Precio de venta (obligatorio si es nuevo)</label><input id="cpr" type="number" min="0" step="0.01" inputmode="decimal"><button type="button" class="btn sec big" data-a="cadd">➕ Agregar a la compra</button></div>
+  ${compra.length?tbl(['Producto','Cant.','Costo','Subtotal',''],compra.map((x,i)=>[esc(x.name)+(x.pid?'':' <small>(nuevo)</small>'),`<input type="number" min="0.01" step="0.01" data-ci="${i}" data-k="qty" value="${x.qty}">`,`<input type="number" min="0" step="0.01" data-ci="${i}" data-k="cost" value="${x.cost}">`,m(x.qty*x.cost),`<button type="button" class="btn red sm" data-a="cdel" data-v="${i}">✕</button>`]))+`<button type="button" class="btn big" data-a="csave">✅ Guardar compra · ${m(t)}</button>`:''}
+  <h3>Últimas compras</h3>`+tbl(['Fecha','Proveedor','Pago','Productos','Total'],compras.map(c=>[new Date(c.created_at).toLocaleDateString('es-HN'),esc(c.supplier),c.pay==='credito'?'Crédito':'Contado',esc(c.items.map(x=>x.qty+' × '+x.name).join(', ')),m(c.total)]));
 }
 addEventListener('input',e=>{const t=e.target;
   if(t.id==='cpv')cprov=t.value;else if(t.id==='cpg')cpay=t.value;
@@ -1300,7 +1318,9 @@ function adminV(){
     const visSP=SP.slice(alim-30,alim);
     if(sc)h+='<div class="row" style="justify-content:flex-start;margin-bottom:8px"><button type="button" class="btn sm" data-a="genall">✨ Generar códigos faltantes</button><button type="button" class="btn sec sm" data-a="lbl" data-v="">🏷️ Todas las etiquetas</button></div>';
     h+=`<div class="mu" style="margin-bottom:8px">Mostrando ${visSP.length} de ${SP.length} productos</div>`;
-    h+=visSP.map(p=>{const b=S.biz.find(x=>x.id===p.biz);return `<div class="card row" style="margin-bottom:8px"><span>${imgSrc(p)?`<img src="${esc(imgSrc(p))}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:6px;vertical-align:middle">`:'🛍️'} <b>${esc(p.name)}</b> · ${m(p.price)}<br><span class="mu"><span class="badge">${esc(p.cat||'General')}</span> · ${esc(b?b.name:'—')}${p.off?' · agotado':''}${p.visible===false?' · oculto del catálogo':''}${p.track?' · stock '+Number(p.stock)+(Number(p.stock)<=0?' (sin existencias)':lowStock(p)?' ⚠️ bajo':''):''} · 👁 ${p.clicks||0}</span></span><span>${imgSrc(p)?`<button class="btn sec sm" data-a="dlprodimg" data-v="${p.id}" title="Descargar imagen">⬇ Foto</button> `:''}<button class="btn sec sm" data-a="tvis" data-v="${p.id}">${p.visible===false?'🚫 Oculto':'✅ En catálogo'}</button> <button class="btn sec sm" data-a="toff" data-v="${p.id}">${p.off?'Disponible':'Agotado'}</button> <button class="btn sec sm" data-a="eprod" data-v="${p.id}">Editar</button> ${sc&&codes(p.barcode).length?`<button type="button" class="btn sec sm" data-a="lbl" data-v="${esc(p.id)}">🏷️ Etiqueta</button> `:''}<button class="btn red sm" data-a="dprod" data-v="${p.id}">Borrar</button></span></div>`}).join('');
+    h+=tbl(['Producto','Precio','Categoría','Stock','Acciones'],visSP.map(p=>{const bt=(a,t,l,c)=>`<button type="button" class="btn ${c||'sec'} sm" data-a="${a}" data-v="${esc(p.id)}" title="${l}" aria-label="${l}">${t}</button>`;
+      return [`<b>${esc(p.name)}</b>${sc?'':'<br><small>'+esc((S.biz.find(x=>x.id===p.biz)||{}).name||'—')+'</small>'}`,m(p.price),esc(p.cat||'General'),p.track?Number(p.stock):'—',
+      (imgSrc(p)?bt('dlprodimg','⬇','Descargar foto'):'')+bt('tvis',p.visible===false?'🚫':'👁','Mostrar u ocultar del catálogo')+bt('toff',p.off?'⛔':'✅','Disponible o agotado')+bt('eprod','✏️','Editar')+(sc&&codes(p.barcode).length?bt('lbl','🏷️','Etiqueta'):'')+bt('dprod','🗑️','Borrar','red')]}));
     h+=pager('amore',alim/30,Math.ceil(SP.length/30));
   }
   if(atab==='fac'&&sc)h+=facV();
@@ -1618,11 +1638,14 @@ document.addEventListener('click',async e=>{
     const c1=await ensureSb();const {error}=await c1.rpc('pay_debt',{debt_id:d.id,pay:n});
     if(error){toast(error.message);return}await loadBilling();toast('Abono registrado ✓');render()}
   else if(a==='ddel'){if(!confirm('¿Eliminar esta deuda? Los abonos ya anotados como gasto se conservan.'))return;const c1=await ensureSb();const {error}=await c1.from('debts').delete().eq('id',v);if(error){toast(error.message);return}await loadBilling();render()}
+  else if(a==='cscan'){startScan(code=>{const p=byCode(code);if(p){addCompra(p);return false}
+      const el=document.getElementById('cnm');toast('Código nuevo '+code+': escribe el nombre, costo y precio');if(el){el.value='';el.dataset.code=code}return true},'📷 Escanear productos de la compra');return}
   else if(a==='cadd'){const name=val('cnm').trim(),qty=parseFloat(val('cqt')),cost=parseFloat(val('cco')),price=parseFloat(val('cpr'));
-    const p=S.prods.find(x=>x.biz===bid&&x.name.toLowerCase()===name.toLowerCase());
+    const p=byCode(name)||S.prods.find(x=>x.biz===bid&&x.name.toLowerCase()===name.toLowerCase());
+    if(!p&&/^\d{6,}$/.test(name)){toast('Ese código no está registrado: escribe el nombre del producto');const el=document.getElementById('cnm');el.dataset.code=name;el.value='';return}
     if(!name||!(qty>0)||!(cost>=0)){toast('Escribe producto, cantidad y costo');return}
     if(!p&&!(price>0)){toast('Es un producto nuevo: escribe el precio de venta');return}
-    compra.push({pid:p?p.id:null,name:p?p.name:name,qty,cost,price:price>0?price:null});render()}
+    compra.push({pid:p?p.id:null,name:p?p.name:name,qty,cost,price:price>0?price:null,code:p?null:document.getElementById('cnm').dataset.code||null});render()}
   else if(a==='cdel'){compra.splice(+v,1);render()}
   else if(a==='csave'){if(cBusy||!compra.length)return;if(!cprov.trim()){toast('Escribe el proveedor');return}
     cBusy=true;try{const c1=await ensureSb();const {error}=await c1.rpc('register_purchase',{supplier:cprov.trim(),pay:cpay,items:compra});
