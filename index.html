@@ -233,6 +233,47 @@ main:has(.pbar .pbd){padding-bottom:380px}
 .xt .btn{min-width:28px;padding:2px 5px!important;font-size:11px!important}
 .xt input{width:46px;padding:2px 3px}
 }
+/* pantalla Vender */
+.vtop{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px;margin-bottom:8px}
+.vtit{flex:1;min-width:0;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vcaj{display:flex;gap:6px;align-items:center;font-size:13px}.vcaj small{display:block;color:var(--mu)}
+.vh{font-size:24px;margin:10px 0}
+.ftabs{background:var(--soft);border-radius:14px;padding:4px}
+.ft{border:0!important;border-radius:11px!important;background:transparent!important;transition:background .25s,box-shadow .25s,color .25s}
+.ft.on{background:var(--card)!important;color:var(--prim,#047857)!important;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.cbar{background:var(--card);padding:10px 12px}.cbar .cname{flex:1;font-size:17px}.pillb{margin:0}
+.qgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.qgrid .qrow{margin:0;background:var(--card);border:1px solid var(--bd);box-shadow:0 2px 6px rgba(0,0,0,.05)}
+.lhead{background:var(--card);border:1px solid var(--bd);border-radius:12px 12px 0 0;padding:12px 16px;gap:12px}
+.lhead span:nth-child(2){flex:1;padding-left:20px}
+.pbar{display:grid;grid-template-columns:auto 1fr minmax(160px,280px) auto;align-items:center;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));border-radius:16px 16px 0 0}
+.pbar>.pbd,.pbar>#btot{grid-column:1/-1;grid-row:1}
+.pbr{display:contents}
+.ptot{grid-column:2;grid-row:2;justify-self:end;margin:0;display:flex;align-items:center;gap:6px}
+.nord{grid-column:1;grid-row:2;display:flex;flex-direction:row;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:10px;padding:12px;background:var(--card)}
+.bgo{grid-column:3;grid-row:2;min-height:56px}
+.bmn{grid-column:4;grid-row:2}
+@media(max-width:640px){
+.vcaj{display:none}.vtit{font-size:15px}
+.qgrid{gap:8px}.qgrid .qrow{font-size:14px;gap:6px}
+.pillb{font-size:11px;padding:4px 8px}
+.pbar{grid-template-columns:auto 1fr auto;gap:6px}
+.ptot{grid-column:1/-1;grid-row:2;justify-self:stretch;justify-content:flex-end}
+.nord,.bgo,.bmn{grid-row:3}.bgo{grid-column:2}.bmn{grid-column:3}
+}
+/* animaciones */
+@keyframes entra{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes sube{from{transform:translateY(100%)}to{transform:none}}
+@keyframes brilla{from{background:rgba(16,185,129,.3)}}
+#app.anim>*:not(.pbar):not(:has(.pbar)){animation:entra .35s ease backwards}
+#app.anim .menu .tab{animation:entra .35s ease backwards}
+#app.anim .menu .tab:nth-child(2n){animation-delay:.07s}
+#app.anim .menu .tab:nth-child(3n){animation-delay:.14s}
+#app.anim .pbar{animation:sube .35s ease backwards}
+#blines>:last-child{animation:brilla .8s ease}
+button{transition:transform .12s,filter .2s}
+button:active{transform:scale(.95)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <style id="tema">
 /* ===== Diseño simple: letras y botones grandes ===== */
@@ -595,18 +636,16 @@ function prodPick(){
 }
 function facSale(st){
   const t=calcT(bill.lines,bill.disc,st),bz=S.biz.find(b=>b.id===bid)||{};
-  return `<div class="mu" style="margin:6px 0">Cajero: <b>${esc(bz.name||'')}</b></div>
-  <div class="cbar"><span>👤</span><span class="cname">${esc(bill.name||'Consumidor Final')}</span>${bill.name?'<button type="button" class="ib" data-a="ccl" title="Quitar cliente">🗑</button>':''}<button type="button" class="ib blue" data-a="cpick" title="Buscar cliente">🔍</button></div>
-  <button type="button" class="pillb" data-a="cdat">🛡 Ver datos del cliente ${bill.cdata?'⌄':'›'}</button>
+  return `<div class="cbar"><span>👤</span><span class="cname">${esc(bill.name||'Consumidor Final')}</span><button type="button" class="pillb" data-a="cdat">🛡 Ver datos del cliente ${bill.cdata?'⌄':'›'}</button>${bill.name?'<button type="button" class="ib" data-a="ccl" title="Quitar cliente">🗑</button>':''}<button type="button" class="ib blue" data-a="cpick" title="Buscar cliente">🔍</button></div>
   ${bill.cdata?`<div class="card" style="margin:8px 0"><label>Nombre</label><input id="bcn" value="${esc(bill.name)}" placeholder="Consumidor Final" autocomplete="off"><label>RTN</label><input id="bcr" value="${esc(bill.rtn)}" autocomplete="off"><label>Teléfono</label><input id="bcp" inputmode="tel" value="${esc(bill.phone)}" autocomplete="off"></div>`:''}
-  <div class="lhead"><span>Cant</span><span>Desc</span><span>Total</span></div>
-  <button type="button" class="qrow" data-a="qprod"><span class="plus">＋</span> Producto Rápido</button>
-  <button type="button" class="qrow" data-a="bscan"><span class="plus">📷</span> Escanear código de barras</button>
+  <div class="qgrid"><button type="button" class="qrow" data-a="qprod"><span class="plus">＋</span> Producto Rápido</button>
+  <button type="button" class="qrow" data-a="bscan"><span class="plus">▥</span> Escanear código de barras</button></div>
+  <div class="lhead"><span>Cant</span><span>Descripción del Producto</span><span>Total</span></div>
   <div class="kleg"><span class="dot b"></span>Productos <span class="dot g"></span>Servicios <span class="dot o"></span>Rápidos</div>
   <div id="blines">${facLinesHtml()}</div>
   <div class="pbar">${bill.openTot?`<div class="pbd"><div id="btot">${facTotHtml(st)}</div><div class="row" style="justify-content:flex-start;gap:6px;margin:8px 0">${[['efectivo','💵 Efectivo'],['tarjeta','💳 Tarjeta'],['transferencia','🏦 Transf.'],['credito','🧾 Crédito']].map(([k,l])=>`<button type="button" class="tab ${bill.pay===k?'on':''}" data-a="bpay2" data-v="${k}">${l}</button>`).join('')}</div>${bill.pay==='efectivo'?`<div class="row" style="flex-wrap:nowrap;gap:8px"><span class="mu">Recibido</span><input id="brec" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(bill.rec||'')}" style="margin:0;width:120px"><span id="bchg">${chgHtml()}</span></div>`:''}</div>`:'<div id="btot" hidden></div>'}
   <div class="ptot"><button type="button" class="pbx" data-a="btotx" title="Ver desglose y forma de pago">${bill.openTot?'⌄':'⌃'}</button><span>Total:</span><b id="bbt">${m(t.total)}</b></div>
-  <div class="pbr"><button type="button" class="nord" data-a="bnew"><span style="font-size:20px">🗒️</span><span>Nueva<br>orden${holds.length?' ('+holds.length+')':''}</span></button><button type="button" class="bgo" data-a="bemit">🧾 Facturar</button><button type="button" class="bmn" data-a="bmenu" title="Más opciones">⋮</button></div></div>
+  <div class="pbr"><button type="button" class="nord" data-a="bnew"><span style="font-size:20px">🗒️</span><span>Nueva orden${holds.length?' ('+holds.length+')':''}</span></button><button type="button" class="bgo" data-a="bemit">🧾 Facturar</button><button type="button" class="bmn" data-a="bmenu" title="Más opciones">⋮</button></div></div>
   ${st.fiscal?'':'<div class="mu" style="margin:6px 0">Sin CAI configurado: se emitirá un <b>recibo</b> (no es una factura fiscal).</div>'}`;
 }
 function openCp(){
@@ -1332,6 +1371,8 @@ function itemRow(o,i){
 function adminV(){
   const sc=role==='biz'?bid:null;const T=sc?[['res','💰 Caja'],['fac','🧾 Vender'],['prod','📦 Productos'],['inv','🗃️ Inventario'],['cat','🏷️ Categorías'],['ped','🛒 Pedidos'],['com','📥 Compras'],['cxp','🔴 Por pagar'],['cxc','🟢 Por cobrar'],['con','📒 Contabilidad'],['aj','⚙️ Configuración']]:[['res','📊 Resumen'],['biz','🏪 Negocios'],['usr','👥 Usuarios'],['prod','📦 Productos'],['cat','🏷️ Categorías'],['ped','🧾 Pedidos'],['aj','⚙️ Configuración']];const OR=orders.filter(o=>!sc||o.biz===sc),SB=S.biz.filter(b=>!sc||b.id===sc),SP=S.prods.filter(p=>!sc||p.biz===sc);
   let h=(sc?'<h3 style="margin:0 0 8px">🏪 Panel de '+esc((S.biz.find(b=>b.id===sc)||{}).name)+'</h3>':'<h3 style="margin:0 0 8px">⚙️ Módulo de administrador</h3>')+(atab!=='menu'?'<button type="button" class="btn sec big" data-a="atab" data-v="menu">⬅ Menú</button><h3>'+((T.find(x=>x[0]===atab)||[])[1]||'')+'</h3>':'<div class="menu">'+T.map(([k,l])=>`<button type="button" class="tab ${atab===k?'on':''}" data-a="atab" data-v="${k}"><i>${l.split(' ')[0]}</i>${l.slice(l.indexOf(' ')+1)}</button>`).join('')+(sc?'<button type="button" class="tab" data-a="fb" data-v="'+esc(sc)+'"><i>🏬</i>Mi tienda</button>':'')+'</div>');
+  if(sc&&atab==='fac'){const z=S.biz.find(b=>b.id===sc)||{};
+    h=`<div class="vtop"><button type="button" class="btn sec sm" data-a="atab" data-v="menu">← Menú</button><b class="vtit">${esc((z.emoji||'🏪')+' '+(z.name||''))} • Panel de Ventas</b><span class="vcaj">👤<span>Cajero: <b>${esc(z.name||'')}</b><small>${sbStatus==='online'?'🟢 Online':'🔴 Sin conexión'}</small></span></span></div><h3 class="vh">🧾 Vender</h3>`}
   if(sbStatus==='online')h+=atab!=='aj'?'':'<div class="note" style="border-left-color:var(--ok)">🟢 Conectado a Supabase <button class="btn sec sm" style="margin-left:8px" data-a="sync">Sincronizar ahora</button></div>';
   else if(atab!=='aj'){}
   else if(sbStatus==='connecting')h+='<div class="note">⏳ Conectando con Supabase…</div>';
@@ -1423,6 +1464,8 @@ function render(soft){
   const x=document.querySelector('.xls'),pos=x&&[x.scrollTop,x.scrollLeft,scrollY];
   paint(soft);
   pageTables();
+  {const k=[view,atab,fb,menu,typeof bill==='object'&&bill?bill.tab:''].join(),a=document.getElementById('app');
+   if(k!==render.k){render.k=k;a.classList.remove('anim');void a.offsetWidth;a.classList.add('anim');setTimeout(()=>a.classList.remove('anim'),900)}}
   if(role!=='visitor')try{sessionStorage.setItem('nav',JSON.stringify({view,atab,fb}))}catch(e){}
   const n=hSnap();
   if(pos&&HI>=0&&n.k===H[HI].k){const y=document.querySelector('.xls');if(y){y.scrollTop=pos[0];y.scrollLeft=pos[1];scrollTo(scrollX,pos[2])}}
