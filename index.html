@@ -318,6 +318,7 @@ body.enpanel #app input:not([type=checkbox]):not([type=radio]):not([type=hidden]
 body.enpanel #app input:focus,body.enpanel #app select:focus,body.enpanel #app textarea:focus{border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.18);outline:0}
 body.enpanel #app .btn{border-radius:10px}
 body.enpanel #app .xt,body.enpanel #app .xls,body.enpanel #app .wrap{box-shadow:0 2px 8px rgba(0,0,0,.06);border-radius:14px}
+body.cajero .vtop>.btn,body.cajero .ft:last-child,body.cajero [data-a="invvoid"]{display:none!important}
 </style>
 <style id="tema">
 /* ===== Diseño simple: letras y botones grandes ===== */
@@ -407,18 +408,20 @@ function calcT(lines,disc,st){
   return{sub:r2(sub),disc:r2(d),base,exn,tax,total};
 }
 let cajas=[],cajaErr='';
-const cashSince=t=>binv.filter(i=>i.status!=='anulada'&&i.payment==='efectivo'&&new Date(i.issued_at)>=new Date(t)).reduce((a,i)=>a+Number(i.total),0);
+const cashSince=(t,cj)=>binv.filter(i=>(i.caja||'Principal')===cj&&i.status!=='anulada'&&i.payment==='efectivo'&&new Date(i.issued_at)>=new Date(t)).reduce((a,i)=>a+Number(i.total),0);
 const dt=t=>new Date(t).toLocaleString('es-HN',{dateStyle:'short',timeStyle:'short'});
 function dayHtml(){
   const hoy=new Date().toDateString(),list=binv.filter(i=>new Date(i.issued_at).toDateString()===hoy),ok=list.filter(i=>i.status!=='anulada');
   const by={};ok.forEach(i=>by[i.payment]=(by[i.payment]||0)+Number(i.total));
-  const o=cajas.find(x=>!x.closed_at);
+  const o=cajas.find(x=>!x.closed_at&&(x.caja||'Principal')===myCaja);
   let h='<div class="card" style="margin-bottom:12px"><b>💰 Caja</b>';
   if(cajaErr)h+='<p class="mu">No se pudo leer la caja. Ejecuta caja.sql en Supabase. ('+esc(cajaErr)+')</p>';
-  else if(o){const s0=cashSince(o.opened_at);h+=`<p class="mu">Abierta ${dt(o.opened_at)}<br>Apertura ${m(o.opening)} + ventas en efectivo ${m(s0)} = <b>${m(Number(o.opening)+s0)}</b></p><label>Efectivo contado</label><input id="cjc" type="number" min="0" step="0.01" inputmode="decimal"><button type="button" class="btn" data-a="cjclose">Cerrar caja</button>`}
+  else if(o){const s0=cashSince(o.opened_at,myCaja);h+=`<p class="mu">Abierta ${dt(o.opened_at)}<br>Apertura ${m(o.opening)} + ventas en efectivo ${m(s0)} = <b>${m(Number(o.opening)+s0)}</b></p><label>Efectivo contado</label><input id="cjc" type="number" min="0" step="0.01" inputmode="decimal"><button type="button" class="btn" data-a="cjclose">Cerrar caja</button>`}
   else h+='<p class="mu">Caja cerrada.</p><label>Efectivo inicial</label><input id="cjo" type="number" min="0" step="0.01" inputmode="decimal"><button type="button" class="btn" data-a="cjopen">Abrir caja</button>';
   const z=cajas.filter(x=>x.closed_at);
-  if(z.length)h+='<div class="wrap"><table><tr><th>Cierre</th><th>Esperado</th><th>Contado</th><th>Diferencia</th></tr>'+z.map(x=>`<tr><td>${dt(x.closed_at)}</td><td>${m(x.expected)}</td><td>${m(x.counted)}</td><td>${m(x.counted-x.expected)}</td></tr>`).join('')+'</table></div>';
+  if(z.length)h+='<div class="wrap"><table><tr><th>Cierre</th><th>Esperado</th><th>Contado</th><th>Diferencia</th></tr>'+z.map(x=>`<tr><td>${esc(x.caja||'Principal')} · ${dt(x.closed_at)}</td><td>${m(x.expected)}</td><td>${m(x.counted)}</td><td>${m(x.counted-x.expected)}</td></tr>`).join('')+'</table></div>';
+  const ot=cajas.filter(x=>!x.closed_at&&(x.caja||'Principal')!==myCaja);
+  if(ot.length)h+='<p><b>Otras cajas abiertas</b></p>'+ot.map(x=>`<div class="row"><span>${esc(x.caja)}</span><b>${m(Number(x.opening)+cashSince(x.opened_at,x.caja))}</b></div>`).join('');
   h+=`</div><h3>Facturas de hoy (${ok.length}) · ${m(ok.reduce((a,i)=>a+Number(i.total),0))}</h3><div class="mu">${Object.entries(by).map(([k,v])=>esc(k)+': '+m(v)).join(' · ')}</div>`;
   h+=list.length?'<div class="card wrap" style="margin-bottom:12px"><table><tr><th>Número</th><th>Hora</th><th>Cliente</th><th>Total</th><th></th></tr>'+list.map(i=>`<tr${i.status==='anulada'?' style="opacity:.55;text-decoration:line-through"':''}><td>${esc(i.number)}</td><td>${new Date(i.issued_at).toLocaleTimeString('es-HN',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(i.customer_name)}</td><td>${m(i.total)}</td><td><button type="button" class="btn sec sm" data-a="binv" data-v="${esc(i.id)}">Ver</button></td></tr>`).join('')+'</table></div>':'<div class="card" style="margin-bottom:12px">Aún no hay facturas hoy.</div>';
   return h;
@@ -1072,12 +1075,15 @@ async function fnCall(action,payload){
   }catch(e){return{error:(e&&e.message)||'Error de red'}}
 }
 
+let isCaj=false,myCaja='Principal',cajeros=null;
+async function cajFn(body){const c=await ensureSb();const {data,error}=await c.functions.invoke('smc-cashier',{body});
+  if(error){let msg='Falta activar smc-cashier en Supabase';try{msg=(await error.context.json()).error||msg}catch(e){}return{error:msg}}return data}
 async function refreshRole(){
   const c=await ensureSb();role='visitor';bid=null;
   const {data}=await c.auth.getSession();session=data&&data.session;
   if(session){
-    const p=await c.from('profiles').select('role,biz,username').eq('id',session.user.id).maybeSingle();
-    if(p.data){role=p.data.role==='admin'?'admin':'biz';bid=p.data.biz||null}
+    const p=await c.from('profiles').select('*').eq('id',session.user.id).maybeSingle();
+    if(p.data){role=p.data.role==='admin'?'admin':'biz';bid=p.data.biz||null;isCaj=p.data.role==='cajero';myCaja=(isCaj&&p.data.caja)||'Principal'}
     else{await c.auth.signOut();session=null}
   }
 }
@@ -1160,6 +1166,7 @@ async function login(){
   render();
 }
 async function logout(){
+  isCaj=false;myCaja='Principal';cajeros=null;
   const c=await ensureSb();await c.auth.signOut();
   session=null;role='visitor';bid=null;orders=[];view='shop';menu=false;acc=null;binv=[];bset=null;bcust=[];
   try{await loadCatalog()}catch(e){}
@@ -1422,6 +1429,10 @@ function adminV(){
     return `<p class="psub">Resumen del día • Sesión activa • Acceso rápido a módulos</p><div class="pchips"><span class="${ab?'ok':''}">${ab?'✅ Caja abierta':'🔒 Caja cerrada'}</span><span>🛒 Ventas hoy: ${m(tot)}</span></div>`})():'')+'<div class="menu">'+T.map(([k,l])=>`<button type="button" class="tab ${atab===k?'on':''}" data-a="atab" data-v="${k}"><i>${l.split(' ')[0]}</i>${l.slice(l.indexOf(' ')+1)}</button>`).join('')+(sc?'<button type="button" class="tab" data-a="fb" data-v="'+esc(sc)+'"><i>🏬</i>Mi tienda</button>':'')+'</div>');
   if(sc&&atab==='fac'){const z=S.biz.find(b=>b.id===sc)||{};
     h=`<div class="vtop"><button type="button" class="btn sec sm" data-a="atab" data-v="menu">← Menú</button><b class="vtit">${esc((z.emoji||'🏪')+' '+(z.name||''))} • Panel de Ventas</b><span class="vcaj">👤<span>Cajero: <b>${esc(z.name||'')}</b><small>${sbStatus==='online'?'🟢 Online':'🔴 Sin conexión'}</small></span></span></div><h3 class="vh">🧾 Vender</h3>`}
+  if(sc&&isCaj)h+=`<details class="card" id="mcaja" style="margin-bottom:10px"><summary><b>💰 ${esc(myCaja)}: abrir o cerrar</b></summary>${dayHtml()}</details>`;
+  if(sc&&atab==='aj'){
+    if(cajeros===null){cajeros=[];cajFn({action:'list'}).then(r=>{cajeros=r.list||[];if(r.list&&r.list.length)render()})}
+    h+=`<div class="card" style="margin-bottom:12px"><b>👥 Cajas y cajeros</b><label>Nombre de la caja</label><input id="cjn" maxlength="30" placeholder="Caja 2"><label>Usuario del cajero</label><input id="cju" maxlength="30" autocapitalize="none" autocomplete="off"><label>Contraseña (mínimo 6)</label><input id="cjp" type="password" autocomplete="new-password"><button type="button" class="btn big" data-a="cjadd">Crear cajero</button>${cajeros.map(x=>`<div class="row"><span>${esc(x.caja)} · <b>${esc(x.username)}</b></span><button type="button" class="btn red sm" data-a="cjdel" data-v="${esc(x.id)}">Eliminar</button></div>`).join('')}</div>`}
   if(sbStatus==='online')h+=atab!=='aj'?'':'<div class="note" style="border-left-color:var(--ok)">🟢 Conectado a Supabase <button class="btn sec sm" style="margin-left:8px" data-a="sync">Sincronizar ahora</button></div>';
   else if(atab!=='aj'){}
   else if(sbStatus==='connecting')h+='<div class="note">⏳ Conectando con Supabase…</div>';
@@ -1537,6 +1548,8 @@ addEventListener('popstate',e=>{
   render();
 });
 function paint(soft){
+  document.body.classList.toggle('cajero',isCaj&&role==='biz');
+  if(isCaj&&role==='biz'){view='panel';if(atab!=='fac'){atab='fac'}if(typeof bill==='object'&&bill&&bill.tab!=='prod')bill.tab='fac'}
   applyTheme();
   document.body.classList.toggle('enpanel',(view==='panel'&&role==='biz')||(view==='admin'&&role==='admin'));
   document.title='IPOS';if((view==='admin'&&role!=='admin')||(view==='panel'&&role!=='biz'))view='shop';{const sm=storeMode();if(sm&&fb!==sm){fb=sm;fc='all'}}nav();$('#dr').innerHTML=drawer();
@@ -1759,9 +1772,9 @@ document.addEventListener('click',async e=>{
     if(!(n>=0)){toast('Escribe el monto');return}
     if(a==='cjclose'&&!confirm('¿Cerrar la caja con '+m(n)+' contados?'))return;
     const c1=await ensureSb();let r;
-    if(a==='cjopen')r=await c1.from('cash_sessions').insert({biz:String(bid),opening:n});
-    else{await loadBilling();const o=cajas.find(x=>!x.closed_at);if(!o){render();return}
-      r=await c1.from('cash_sessions').update({closed_at:new Date().toISOString(),expected:Math.round((Number(o.opening)+cashSince(o.opened_at))*100)/100,counted:n}).eq('id',o.id)}
+    if(a==='cjopen')r=await c1.from('cash_sessions').insert({biz:String(bid),opening:n,caja:myCaja});
+    else{await loadBilling();const o=cajas.find(x=>!x.closed_at&&(x.caja||'Principal')===myCaja);if(!o){render();return}
+      r=await c1.from('cash_sessions').update({closed_at:new Date().toISOString(),expected:Math.round((Number(o.opening)+cashSince(o.opened_at,myCaja))*100)/100,counted:n}).eq('id',o.id)}
     if(r.error){toast('No se pudo guardar: '+r.error.message);return}
     await loadBilling();toast(a==='cjopen'?'Caja abierta ✓':'Caja cerrada ✓');render()}
   else if(a==='gadd'){const n=parseFloat(val('gm')),f=val('gf');if(!(n>0)||!f){toast('Escribe la fecha y el monto');return}
@@ -1804,6 +1817,8 @@ document.addEventListener('click',async e=>{
   else if(a==='csave'){if(cBusy||!compra.length)return;if(!cprov.trim()){toast('Escribe el proveedor');return}
     cBusy=true;try{const c1=await ensureSb();const {error}=await c1.rpc('register_purchase',{supplier:cprov.trim(),pay:cpay,items:compra});
     if(error){toast(error.message);return}compra=[];cprov='';cpay='contado';await loadCatalog();await loadBilling();toast('Compra guardada y existencias cargadas ✓');render()}finally{cBusy=false}}
+  else if(a==='cjadd'){const r=await cajFn({action:'create',caja:val('cjn').trim(),username:val('cju').trim().toLowerCase(),password:val('cjp')});if(r.error){toast(r.error);return}toast('Cajero creado ✓');cajeros=null;render()}
+  else if(a==='cjdel'){if(!confirm('¿Eliminar este cajero?'))return;const r=await cajFn({action:'delete',id:v});if(r.error){toast(r.error);return}cajeros=null;render()}
   else if(a==='binv'){const iv=binv.find(x=>x.id===v);if(iv)openInv(iv);return}
   else if(a==='invx'){closeInv();return}
   else if(a==='invprint'){document.body.classList.add('printing');window.print();setTimeout(()=>document.body.classList.remove('printing'),600);return}
