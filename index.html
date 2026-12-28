@@ -274,6 +274,39 @@ main:has(.pbar .pbd){padding-bottom:380px}
 button{transition:transform .12s,filter .2s}
 button:active{transform:scale(.95)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* menú del panel en tarjetas */
+#caj{margin-left:auto;font-size:13px;color:#fff;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);border-radius:10px;padding:8px 12px;white-space:nowrap}
+#caj[hidden]{display:none}#caj b{color:#4ade80}
+.psub{color:var(--mu);margin:0 0 10px}
+.pchips{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.pchips span{border:1px solid var(--bd);background:var(--card);border-radius:10px;padding:6px 12px;font-weight:600;font-size:14px}
+.pchips .ok{color:#047857;border-color:#a7e3c8;background:rgba(16,185,129,.1)}
+#app .menu{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+#app .menu .tab{position:relative;min-height:148px;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:14px;font-size:18px;gap:6px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+#app .menu .tab i{width:58px;height:58px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:32px;background:#dbe7ff}
+#app .menu .tab::after{font-size:13px;font-weight:400;color:var(--mu)}
+#app .menu .tab[data-a="fb"]::after{content:"Datos y sucursal"}
+#app .menu .tab[data-v="fac"]{border:2px solid #10b981}
+#app .menu .tab[data-v="fac"]::before{content:"Punto de Venta";position:absolute;top:8px;right:8px;background:#059669;color:#fff;font-size:11px;border-radius:20px;padding:2px 9px}
+@media(hover:hover){#app .menu .tab:hover{transform:translateY(-3px);box-shadow:0 8px 18px rgba(0,0,0,.12)}}
+@media(max-width:760px){#caj{display:none}
+#app .menu{grid-template-columns:repeat(3,1fr);gap:8px}
+#app .menu .tab{min-height:112px;font-size:13px;padding:22px 2px 8px}
+#app .menu .tab i{width:42px;height:42px;font-size:23px}
+#app .menu .tab::after{font-size:10px;line-height:1.2}
+#app .menu .tab[data-v="fac"]::before{font-size:9px;top:4px;right:4px;padding:1px 6px}
+.psub{font-size:13px}}
+#app .menu .tab[data-v="res"][data-a="atab"] i{background:#fdf0c8}#app .menu .tab[data-v="res"][data-a="atab"]::after{content:"Apertura y cierre"}
+#app .menu .tab[data-v="fac"][data-a="atab"] i{background:#059669}#app .menu .tab[data-v="fac"][data-a="atab"]::after{content:"Nueva venta"}
+#app .menu .tab[data-v="prod"][data-a="atab"] i{background:#dbe7ff}#app .menu .tab[data-v="prod"][data-a="atab"]::after{content:"Catálogo y precios"}
+#app .menu .tab[data-v="inv"][data-a="atab"] i{background:#e6e0fd}#app .menu .tab[data-v="inv"][data-a="atab"]::after{content:"Stock y almacén"}
+#app .menu .tab[data-v="cat"][data-a="atab"] i{background:#ffe6d5}#app .menu .tab[data-v="cat"][data-a="atab"]::after{content:"Organizar catálogo"}
+#app .menu .tab[data-v="ped"][data-a="atab"] i{background:#cff5ee}#app .menu .tab[data-v="ped"][data-a="atab"]::after{content:"Órdenes y estados"}
+#app .menu .tab[data-v="com"][data-a="atab"] i{background:#eadffd}#app .menu .tab[data-v="com"][data-a="atab"]::after{content:"Abastecimiento"}
+#app .menu .tab[data-v="cxp"][data-a="atab"] i{background:#ffdfe3}#app .menu .tab[data-v="cxp"][data-a="atab"]::after{content:"Cuentas por pagar"}
+#app .menu .tab[data-v="cxc"][data-a="atab"] i{background:#d5f5e3}#app .menu .tab[data-v="cxc"][data-a="atab"]::after{content:"Cuentas pendientes"}
+#app .menu .tab[data-v="con"][data-a="atab"] i{background:#fdf0c8}#app .menu .tab[data-v="con"][data-a="atab"]::after{content:"Reportes y balances"}
+#app .menu .tab[data-v="aj"][data-a="atab"] i{background:#e7eaee}#app .menu .tab[data-v="aj"][data-a="atab"]::after{content:"Ajustes del sistema"}
 </style>
 <style id="tema">
 /* ===== Diseño simple: letras y botones grandes ===== */
@@ -1370,7 +1403,8 @@ function itemRow(o,i){
 }
 function adminV(){
   const sc=role==='biz'?bid:null;const T=sc?[['res','💰 Caja'],['fac','🧾 Vender'],['prod','📦 Productos'],['inv','🗃️ Inventario'],['cat','🏷️ Categorías'],['ped','🛒 Pedidos'],['com','📥 Compras'],['cxp','🔴 Por pagar'],['cxc','🟢 Por cobrar'],['con','📒 Contabilidad'],['aj','⚙️ Configuración']]:[['res','📊 Resumen'],['biz','🏪 Negocios'],['usr','👥 Usuarios'],['prod','📦 Productos'],['cat','🏷️ Categorías'],['ped','🧾 Pedidos'],['aj','⚙️ Configuración']];const OR=orders.filter(o=>!sc||o.biz===sc),SB=S.biz.filter(b=>!sc||b.id===sc),SP=S.prods.filter(p=>!sc||p.biz===sc);
-  let h=(sc?'<h3 style="margin:0 0 8px">🏪 Panel de '+esc((S.biz.find(b=>b.id===sc)||{}).name)+'</h3>':'<h3 style="margin:0 0 8px">⚙️ Módulo de administrador</h3>')+(atab!=='menu'?'<button type="button" class="btn sec big" data-a="atab" data-v="menu">⬅ Menú</button><h3>'+((T.find(x=>x[0]===atab)||[])[1]||'')+'</h3>':'<div class="menu">'+T.map(([k,l])=>`<button type="button" class="tab ${atab===k?'on':''}" data-a="atab" data-v="${k}"><i>${l.split(' ')[0]}</i>${l.slice(l.indexOf(' ')+1)}</button>`).join('')+(sc?'<button type="button" class="tab" data-a="fb" data-v="'+esc(sc)+'"><i>🏬</i>Mi tienda</button>':'')+'</div>');
+  let h=(sc?'<h3 style="margin:0 0 8px">🏪 Panel de '+esc((S.biz.find(b=>b.id===sc)||{}).name)+'</h3>':'<h3 style="margin:0 0 8px">⚙️ Módulo de administrador</h3>')+(atab!=='menu'?'<button type="button" class="btn sec big" data-a="atab" data-v="menu">⬅ Menú</button><h3>'+((T.find(x=>x[0]===atab)||[])[1]||'')+'</h3>':(sc?(()=>{const hoy=new Date().toDateString(),tot=binv.filter(i=>i.status!=='anulada'&&new Date(i.issued_at).toDateString()===hoy).reduce((a,i)=>a+Number(i.total),0),ab=cajas.some(x=>!x.closed_at);
+    return `<p class="psub">Resumen del día • Sesión activa • Acceso rápido a módulos</p><div class="pchips"><span class="${ab?'ok':''}">${ab?'✅ Caja abierta':'🔒 Caja cerrada'}</span><span>🛒 Ventas hoy: ${m(tot)}</span></div>`})():'')+'<div class="menu">'+T.map(([k,l])=>`<button type="button" class="tab ${atab===k?'on':''}" data-a="atab" data-v="${k}"><i>${l.split(' ')[0]}</i>${l.slice(l.indexOf(' ')+1)}</button>`).join('')+(sc?'<button type="button" class="tab" data-a="fb" data-v="'+esc(sc)+'"><i>🏬</i>Mi tienda</button>':'')+'</div>');
   if(sc&&atab==='fac'){const z=S.biz.find(b=>b.id===sc)||{};
     h=`<div class="vtop"><button type="button" class="btn sec sm" data-a="atab" data-v="menu">← Menú</button><b class="vtit">${esc((z.emoji||'🏪')+' '+(z.name||''))} • Panel de Ventas</b><span class="vcaj">👤<span>Cajero: <b>${esc(z.name||'')}</b><small>${sbStatus==='online'?'🟢 Online':'🔴 Sin conexión'}</small></span></span></div><h3 class="vh">🧾 Vender</h3>`}
   if(sbStatus==='online')h+=atab!=='aj'?'':'<div class="note" style="border-left-color:var(--ok)">🟢 Conectado a Supabase <button class="btn sec sm" style="margin-left:8px" data-a="sync">Sincronizar ahora</button></div>';
@@ -1464,6 +1498,9 @@ function render(soft){
   const x=document.querySelector('.xls'),pos=x&&[x.scrollTop,x.scrollLeft,scrollY];
   paint(soft);
   pageTables();
+  {let c=document.getElementById('caj');const top=document.querySelector('.top');
+   if(!c&&top){c=document.createElement('span');c.id='caj';top.appendChild(c)}
+   if(c){const on=view==='panel'&&role==='biz';c.hidden=!on;if(on)c.innerHTML='👤 Cajero: '+esc((S.biz.find(b=>b.id===bid)||{}).name||'')+(sbStatus==='online'?' • <b>Online</b>':' • Sin conexión')}}
   {const k=[view,atab,fb,menu,typeof bill==='object'&&bill?bill.tab:''].join(),a=document.getElementById('app');
    if(k!==render.k){render.k=k;a.classList.remove('anim');void a.offsetWidth;a.classList.add('anim');setTimeout(()=>a.classList.remove('anim'),900)}}
   if(role!=='visitor')try{sessionStorage.setItem('nav',JSON.stringify({view,atab,fb}))}catch(e){}
