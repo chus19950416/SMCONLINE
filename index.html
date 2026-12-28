@@ -307,6 +307,17 @@ button:active{transform:scale(.95)}
 #app .menu .tab[data-v="cxc"][data-a="atab"] i{background:#d5f5e3}#app .menu .tab[data-v="cxc"][data-a="atab"]::after{content:"Cuentas pendientes"}
 #app .menu .tab[data-v="con"][data-a="atab"] i{background:#fdf0c8}#app .menu .tab[data-v="con"][data-a="atab"]::after{content:"Reportes y balances"}
 #app .menu .tab[data-v="aj"][data-a="atab"] i{background:#e7eaee}#app .menu .tab[data-v="aj"][data-a="atab"]::after{content:"Ajustes del sistema"}
+/* mismo estilo en todos los módulos (la tienda en línea no cambia) */
+.mhead{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px 12px;margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.mhead i{font-style:normal;font-size:26px;width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.mhead h3{margin:0!important;font-size:21px}.mhead small{color:var(--mu)}
+body.enpanel #app .card,body.enpanel #app details.card{border:1px solid var(--bd);border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+body.enpanel #app .card.stat b{display:block;font-size:24px}
+body.enpanel #app h3{font-size:19px}
+body.enpanel #app input:not([type=checkbox]):not([type=radio]):not([type=hidden]),body.enpanel #app select,body.enpanel #app textarea{border:1px solid var(--bd);border-radius:10px}
+body.enpanel #app input:focus,body.enpanel #app select:focus,body.enpanel #app textarea:focus{border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.18);outline:0}
+body.enpanel #app .btn{border-radius:10px}
+body.enpanel #app .xt,body.enpanel #app .xls,body.enpanel #app .wrap{box-shadow:0 2px 8px rgba(0,0,0,.06);border-radius:14px}
 </style>
 <style id="tema">
 /* ===== Diseño simple: letras y botones grandes ===== */
@@ -575,6 +586,10 @@ function pageTables(){
     box.after(nav);show();
   });
 }
+/* encabezado de cada módulo, con el mismo estilo del menú */
+const MODS={res:['#fdf0c8','Apertura y cierre'],prod:['#dbe7ff','Catálogo y precios'],inv:['#e6e0fd','Stock y almacén'],cat:['#ffe6d5','Organizar catálogo'],ped:['#cff5ee','Órdenes y estados'],com:['#eadffd','Abastecimiento'],cxp:['#ffdfe3','Cuentas por pagar'],cxc:['#d5f5e3','Cuentas pendientes'],con:['#fdf0c8','Reportes y balances'],aj:['#e7eaee','Ajustes del sistema'],biz:['#dbe7ff','Tiendas registradas']};
+function modHead(k,l){const d=MODS[k]||['#dbe7ff',''],i=l.indexOf(' ');
+  return `<div class="mhead"><button type="button" class="btn sec sm" data-a="atab" data-v="menu">← Menú</button><i style="background:${d[0]}">${l.slice(0,i)}</i><div><h3>${esc(l.slice(i+1))}</h3><small>${d[1]}</small></div></div>`}
 async function loadBilling(){
   if(role!=='biz'){binv=[];bset=null;bcust=[];return}
   const c=await ensureSb();
@@ -1403,7 +1418,7 @@ function itemRow(o,i){
 }
 function adminV(){
   const sc=role==='biz'?bid:null;const T=sc?[['res','💰 Caja'],['fac','🧾 Vender'],['prod','📦 Productos'],['inv','🗃️ Inventario'],['cat','🏷️ Categorías'],['ped','🛒 Pedidos'],['com','📥 Compras'],['cxp','🔴 Por pagar'],['cxc','🟢 Por cobrar'],['con','📒 Contabilidad'],['aj','⚙️ Configuración']]:[['res','📊 Resumen'],['biz','🏪 Negocios'],['usr','👥 Usuarios'],['prod','📦 Productos'],['cat','🏷️ Categorías'],['ped','🧾 Pedidos'],['aj','⚙️ Configuración']];const OR=orders.filter(o=>!sc||o.biz===sc),SB=S.biz.filter(b=>!sc||b.id===sc),SP=S.prods.filter(p=>!sc||p.biz===sc);
-  let h=(sc?'<h3 style="margin:0 0 8px">🏪 Panel de '+esc((S.biz.find(b=>b.id===sc)||{}).name)+'</h3>':'<h3 style="margin:0 0 8px">⚙️ Módulo de administrador</h3>')+(atab!=='menu'?'<button type="button" class="btn sec big" data-a="atab" data-v="menu">⬅ Menú</button><h3>'+((T.find(x=>x[0]===atab)||[])[1]||'')+'</h3>':(sc?(()=>{const hoy=new Date().toDateString(),tot=binv.filter(i=>i.status!=='anulada'&&new Date(i.issued_at).toDateString()===hoy).reduce((a,i)=>a+Number(i.total),0),ab=cajas.some(x=>!x.closed_at);
+  let h=(sc?'<h3 style="margin:0 0 8px">🏪 Panel de '+esc((S.biz.find(b=>b.id===sc)||{}).name)+'</h3>':'<h3 style="margin:0 0 8px">⚙️ Módulo de administrador</h3>')+(atab!=='menu'?modHead(atab,(T.find(x=>x[0]===atab)||[])[1]||''):(sc?(()=>{const hoy=new Date().toDateString(),tot=binv.filter(i=>i.status!=='anulada'&&new Date(i.issued_at).toDateString()===hoy).reduce((a,i)=>a+Number(i.total),0),ab=cajas.some(x=>!x.closed_at);
     return `<p class="psub">Resumen del día • Sesión activa • Acceso rápido a módulos</p><div class="pchips"><span class="${ab?'ok':''}">${ab?'✅ Caja abierta':'🔒 Caja cerrada'}</span><span>🛒 Ventas hoy: ${m(tot)}</span></div>`})():'')+'<div class="menu">'+T.map(([k,l])=>`<button type="button" class="tab ${atab===k?'on':''}" data-a="atab" data-v="${k}"><i>${l.split(' ')[0]}</i>${l.slice(l.indexOf(' ')+1)}</button>`).join('')+(sc?'<button type="button" class="tab" data-a="fb" data-v="'+esc(sc)+'"><i>🏬</i>Mi tienda</button>':'')+'</div>');
   if(sc&&atab==='fac'){const z=S.biz.find(b=>b.id===sc)||{};
     h=`<div class="vtop"><button type="button" class="btn sec sm" data-a="atab" data-v="menu">← Menú</button><b class="vtit">${esc((z.emoji||'🏪')+' '+(z.name||''))} • Panel de Ventas</b><span class="vcaj">👤<span>Cajero: <b>${esc(z.name||'')}</b><small>${sbStatus==='online'?'🟢 Online':'🔴 Sin conexión'}</small></span></span></div><h3 class="vh">🧾 Vender</h3>`}
