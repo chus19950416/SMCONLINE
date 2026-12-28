@@ -764,7 +764,7 @@ function facCfg(st){
 function facV(){
   const st=bdef(),n=bill.lines.length;
   let h='';
-  if(!bset||(!st.legal_name&&!st.trade_name))h+='<div class="note">Antes de facturar, completa tus <b>datos fiscales</b> (nombre, RTN y, si tienes autorización del SAR, CAI y rango). <button type="button" class="btn sm" data-a="btab" data-v="cfg">Completar ahora</button></div>';
+  if(!isCaj&&(!bset||(!st.legal_name&&!st.trade_name)))h+='<div class="note">Antes de facturar, completa tus <b>datos fiscales</b> (nombre, RTN y, si tienes autorización del SAR, CAI y rango). <button type="button" class="btn sm" data-a="btab" data-v="cfg">Completar ahora</button></div>';
   if(bill.tab==='prod'||bill.tab==='fac'){
     h+=`<div class="ftabs"><button type="button" class="ft ${bill.tab==='prod'?'on':''}" data-a="btab" data-v="prod"><span class="fi">🛒</span><span>Productos</span></button><button type="button" class="ft ${bill.tab==='fac'?'on':''}" data-a="btab" data-v="fac"><span class="fi">🧾</span><span>Facturar</span><i id="fbadge" class="bdg" ${n?'':'hidden'}>${n}</i></button><button type="button" class="ft" data-a="bmenu"><span class="fi">⋯</span><span>Más</span></button></div>`;
     h+=bill.tab==='prod'?prodPick():facSale(st);
