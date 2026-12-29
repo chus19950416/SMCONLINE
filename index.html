@@ -408,7 +408,10 @@ function calcT(lines,disc,st){
   return{sub:r2(sub),disc:r2(d),base,exn,tax,total};
 }
 let cajas=[],cajaErr='';
-const cashSince=(t,cj)=>binv.filter(i=>(i.caja||'Principal')===cj&&i.status!=='anulada'&&i.payment==='efectivo'&&new Date(i.issued_at)>=new Date(t)).reduce((a,i)=>a+Number(i.total),0);
+/* la caja Principal también recibe los cobros y paga gastos, abonos y compras en efectivo */
+let cobros=[];
+const movCaja=(t,cj)=>{if(cj!=='Principal')return 0;const d=new Date(t),f=a=>a.filter(x=>new Date(x.created_at)>=d).reduce((n,x)=>n+Number(x.amount),0);return f(cobros)-f(gastos.filter(x=>x.efectivo))};
+const cashSince=(t,cj)=>movCaja(t,cj)+binv.filter(i=>(i.caja||'Principal')===cj&&i.status!=='anulada'&&i.payment==='efectivo'&&new Date(i.issued_at)>=new Date(t)).reduce((a,i)=>a+Number(i.total),0);
 const dt=t=>new Date(t).toLocaleString('es-HN',{dateStyle:'short',timeStyle:'short'});
 function dayHtml(){
   const hoy=new Date().toDateString(),list=binv.filter(i=>new Date(i.issued_at).toDateString()===hoy),ok=list.filter(i=>i.status!=='anulada');
@@ -416,7 +419,7 @@ function dayHtml(){
   const o=cajas.find(x=>!x.closed_at&&(x.caja||'Principal')===myCaja);
   let h='<div class="card" style="margin-bottom:12px"><b>💰 Caja</b>';
   if(cajaErr)h+='<p class="mu">No se pudo leer la caja. Ejecuta caja.sql en Supabase. ('+esc(cajaErr)+')</p>';
-  else if(o){const s0=cashSince(o.opened_at,myCaja);h+=`<p class="mu">Abierta ${dt(o.opened_at)}<br>Apertura ${m(o.opening)} + ventas en efectivo ${m(s0)} = <b>${m(Number(o.opening)+s0)}</b></p><label>Efectivo contado</label><input id="cjc" type="number" min="0" step="0.01" inputmode="decimal"><button type="button" class="btn" data-a="cjclose">Cerrar caja</button>`}
+  else if(o){const s0=cashSince(o.opened_at,myCaja);h+=`<p class="mu">Abierta ${dt(o.opened_at)}<br>Apertura ${m(o.opening)} + ventas y movimientos en efectivo ${m(s0)} = <b>${m(Number(o.opening)+s0)}</b></p><label>Efectivo contado</label><input id="cjc" type="number" min="0" step="0.01" inputmode="decimal"><button type="button" class="btn" data-a="cjclose">Cerrar caja</button>`}
   else h+='<p class="mu">Caja cerrada.</p><label>Efectivo inicial</label><input id="cjo" type="number" min="0" step="0.01" inputmode="decimal"><button type="button" class="btn" data-a="cjopen">Abrir caja</button>';
   const z=cajas.filter(x=>x.closed_at);
   if(z.length)h+='<div class="wrap"><table><tr><th>Cierre</th><th>Esperado</th><th>Contado</th><th>Diferencia</th></tr>'+z.map(x=>`<tr><td>${esc(x.caja||'Principal')} · ${dt(x.closed_at)}</td><td>${m(x.expected)}</td><td>${m(x.counted)}</td><td>${m(x.counted-x.expected)}</td></tr>`).join('')+'</table></div>';
@@ -450,7 +453,7 @@ function deudaHtml(k){
   return `<div class="card stat">Total ${P?'por pagar':'por cobrar'}<b>${m(l.reduce((a,d)=>a+left(d),0))}</b></div>
   <div class="card" style="margin:12px 0"><b>${P?'Saldo por proveedor':'Saldo por cliente'}</b>${Object.entries(by).map(([w,n])=>`<div class="row"><span>${esc(w)}</span><b>${m(n)}</b></div>`).join('')||'<p class="mu">Sin saldos pendientes.</p>'}</div>
   <details class="card" style="margin-bottom:12px"><summary><b>➕ Agregar deuda a mano</b></summary><input id="dk" type="hidden" value="${k}"><label>${P?'Proveedor':'Cliente'}</label><input id="dw" maxlength="60"><label>Monto</label><input id="dm" type="number" min="0.01" step="0.01" inputmode="decimal"><button type="button" class="btn big" data-a="dadd">Guardar</button></details>`
-  +tbl([P?'Proveedor':'Cliente','Fecha','Total','Abonado','Falta','Abono'],l.map(d=>[esc(d.who),new Date(d.created_at).toLocaleDateString('es-HN'),m(d.amount),m(d.paid),'<b>'+m(left(d))+'</b>',
+  +`<label><input type="checkbox" id="abef" checked> Los abonos son en efectivo (${P?'salen de':'entran a'} la caja Principal)</label>`+tbl([P?'Proveedor':'Cliente','Fecha','Total','Abonado','Falta','Abono'],l.map(d=>[esc(d.who),new Date(d.created_at).toLocaleDateString('es-HN'),m(d.amount),m(d.paid),'<b>'+m(left(d))+'</b>',
     (left(d)>0?`<input id="ab${esc(d.id)}" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Monto"><button type="button" class="btn sm" data-a="dpay" data-v="${esc(d.id)}">Abonar</button><button type="button" class="btn sec sm" data-a="dfull" data-v="${esc(d.id)}">Pagar todo</button>`:'✅ Pagada ')+`<button type="button" class="btn red sm" data-a="ddel" data-v="${esc(d.id)}">🗑️</button>`]));
 }
 /* compras: al guardar, la base de datos carga las existencias */
@@ -474,12 +477,12 @@ function compraRes(){
 function compraHtml(){
   if(compraErr)return '<div class="card">Ejecuta compras.sql en Supabase. ('+esc(compraErr)+')</div>';
   const t=compra.reduce((a,x)=>a+x.qty*x.cost,0);
-  return `<div class="card"><b>📥 Compra nueva</b><label>Proveedor</label><input id="cpv" maxlength="60" value="${esc(cprov)}"><label>Forma de pago</label><select id="cpg"><option value="contado">Contado</option><option value="credito" ${cpay==='credito'?'selected':''}>Crédito (queda por pagar)</option></select>
+  return `<div class="card"><b>📥 Compra nueva</b><label>Proveedor</label><input id="cpv" maxlength="60" value="${esc(cprov)}"><label>Forma de pago</label><select id="cpg"><option value="contado">Contado (efectivo de caja)</option><option value="banco" ${cpay==='banco'?'selected':''}>Contado (tarjeta o transferencia)</option><option value="credito" ${cpay==='credito'?'selected':''}>Crédito (queda por pagar)</option></select>
   <button type="button" class="btn big" data-a="cscan">📷 Escanear código de barras</button><input id="cbus" autocomplete="off" placeholder="🔍 Buscar por nombre o código" value="${esc(cq)}"><div id="cres" class="cres">${compraRes()}</div></div>
   <h3>Productos de esta compra (${compra.length})</h3>
   ${compra.length?`<div class="xt" style="margin-bottom:12px"><table><thead><tr><th>Producto</th><th>Cant.</th><th>Costo</th><th>Total</th><th></th></tr></thead><tbody>${compra.map((x,i)=>`<tr><td>${mini(S.prods.find(p=>p.id===x.pid))}${esc(x.name)}${x.pid?'':' <small>(nuevo)</small>'}</td><td><input type="number" inputmode="decimal" min="0.01" step="0.01" data-ci="${i}" data-k="qty" value="${x.qty}"></td><td><input type="number" inputmode="decimal" min="0" step="0.01" data-ci="${i}" data-k="cost" value="${x.cost}"></td><td>${m(x.qty*x.cost)}</td><td><button type="button" class="btn red sm" data-a="cdel" data-v="${i}">✕</button></td></tr>`).join('')}</tbody><tfoot><tr><td colspan="3">Total</td><td colspan="2">${m(t)}</td></tr></tfoot></table></div><button type="button" class="btn big" data-a="csave">✅ Guardar compra · ${m(t)}</button>`:'<div class="card mu">Escanea o toca ＋ para ir agregando.</div>'}
   <details class="card" id="cnew" style="margin-top:12px" ${cNew?'open':''}><summary><b>➕ Producto nuevo</b></summary><label>Nombre</label><input id="cnm" maxlength="120" autocomplete="off">${cCode?'<div class="mu">Código: '+esc(cCode)+'</div>':''}<label>Cantidad</label><input id="cqt" type="number" min="0.01" step="0.01" inputmode="decimal" value="1"><label>Costo unitario</label><input id="cco" type="number" min="0" step="0.01" inputmode="decimal"><label>Precio de venta</label><input id="cpr" type="number" min="0" step="0.01" inputmode="decimal"><button type="button" class="btn sec big" data-a="cadd">Agregar a la compra</button></details>
-  <h3>Últimas compras</h3>`+tbl(['Fecha','Proveedor','Pago','Productos','Total'],compras.map(c=>[new Date(c.created_at).toLocaleDateString('es-HN'),esc(c.supplier),c.pay==='credito'?'Crédito':'Contado',esc(c.items.map(x=>x.qty+' × '+x.name).join(', ')),m(c.total)]));
+  <h3>Últimas compras</h3>`+tbl(['Fecha','Proveedor','Pago','Productos','Total'],compras.map(c=>[new Date(c.created_at).toLocaleDateString('es-HN'),esc(c.supplier),c.pay==='credito'?'Crédito':c.pay==='banco'?'Banco':'Efectivo',esc(c.items.map(x=>x.qty+' × '+x.name).join(', ')),m(c.total)]));
 }
 addEventListener('input',e=>{const t=e.target;
   if(t.id==='cpv')cprov=t.value;else if(t.id==='cpg')cpay=t.value;
@@ -498,7 +501,7 @@ function contaBase(){
   const tv=V.reduce((a,i)=>a+Number(i.total),0),tg=G.reduce((a,x)=>a+Number(x.amount),0),u=tv-tg,by={};
   G.forEach(x=>by[x.category]=(by[x.category]||0)+Number(x.amount));
   return `<label>Mes</label><input id="cmes" type="month" value="${mes}"><div class="row" style="align-items:stretch"><div class="card stat">Ventas<b>${m(tv)}</b></div><div class="card stat">Gastos<b style="color:#dc2626">${m(tg)}</b></div><div class="card stat">${u<0?'Pérdida':'Ganancia'}<b style="color:${u<0?'#dc2626':'#059669'}">${m(u)}</b></div></div>
-  <div class="card" style="margin:12px 0"><b>➕ Registrar gasto</b><label>Fecha</label><input id="gf" type="date" value="${hoyISO()}"><label>Tipo</label><select id="gc">${CATG.map(c=>`<option>${c}</option>`).join('')}</select><label>Detalle</label><input id="gd" maxlength="120"><label>Monto</label><input id="gm" type="number" min="0.01" step="0.01" inputmode="decimal"><button type="button" class="btn big" data-a="gadd">Guardar gasto</button></div>
+  <div class="card" style="margin:12px 0"><b>➕ Registrar gasto</b><label>Fecha</label><input id="gf" type="date" value="${hoyISO()}"><label>Tipo</label><select id="gc">${CATG.map(c=>`<option>${c}</option>`).join('')}</select><label>Detalle</label><input id="gd" maxlength="120"><label>Monto</label><input id="gm" type="number" min="0.01" step="0.01" inputmode="decimal"><label><input type="checkbox" id="gef" checked> Sale de la caja (efectivo)</label><button type="button" class="btn big" data-a="gadd">Guardar gasto</button></div>
   ${Object.keys(by).length?'<div class="card" style="margin-bottom:12px"><b>Gastos por tipo</b>'+Object.entries(by).map(([k,v])=>`<div class="row"><span>${esc(k)}</span><b>${m(v)}</b></div>`).join('')+'</div>':''}
   ${G.length?'<div class="card wrap"><table><tr><th>Fecha</th><th>Detalle</th><th>Monto</th><th></th></tr>'+G.map(x=>`<tr><td>${x.spent_on.split('-').reverse().join('/')}</td><td>${esc(x.category)}${x.detail?'<br>'+esc(x.detail):''}</td><td>${m(x.amount)}</td><td><button type="button" class="btn red sm" data-a="gdel" data-v="${esc(x.id)}">Borrar</button></td></tr>`).join('')+'</table></div>':'<div class="card">No hay gastos en este mes.</div>'}`;
 }
@@ -600,7 +603,8 @@ async function loadBilling(){
   bset=a.data||null;binv=b.data||[];
   const k=await c.from('cash_sessions').select('*').eq('biz',String(bid)).order('opened_at',{ascending:false}).limit(8);cajas=k.data||[];cajaErr=k.error?k.error.message:'';
   const g=await c.from('expenses').select('*').eq('biz',String(bid)).order('spent_on',{ascending:false}).limit(1000);gastos=g.data||[];gastoErr=g.error?g.error.message:'';
-  const dd=await c.from('debts').select('*').eq('biz',String(bid)).order('created_at',{ascending:false});deudas=dd.data||[];deudaErr=dd.error?dd.error.message:'';
+  const dd=await c.from('debts').select('*').eq('biz',String(bid)).order('created_at',{ascending:false});const ci=await c.from('cash_in').select('*').eq('biz',String(bid)).order('created_at',{ascending:false}).limit(500);cobros=ci.data||[];
+  deudas=dd.data||[];deudaErr=dd.error?dd.error.message:'';
   const cc=await c.from('purchases').select('*').eq('biz',String(bid)).order('created_at',{ascending:false}).limit(30);compras=cc.data||[];compraErr=cc.error?cc.error.message:'';bcust=d.data||[];holds=loadHolds();
 }
 function landingHtml(){
@@ -1778,7 +1782,7 @@ document.addEventListener('click',async e=>{
     if(r.error){toast('No se pudo guardar: '+r.error.message);return}
     await loadBilling();toast(a==='cjopen'?'Caja abierta ✓':'Caja cerrada ✓');render()}
   else if(a==='gadd'){const n=parseFloat(val('gm')),f=val('gf');if(!(n>0)||!f){toast('Escribe la fecha y el monto');return}
-    const c1=await ensureSb();const {error}=await c1.from('expenses').insert({biz:String(bid),spent_on:f,category:val('gc'),detail:val('gd').trim(),amount:n});
+    const c1=await ensureSb();const {error}=await c1.from('expenses').insert({biz:String(bid),spent_on:f,category:val('gc'),detail:val('gd').trim(),amount:n,efectivo:!!($('#gef')&&$('#gef').checked)});
     if(error){toast('No se pudo guardar: '+error.message);return}cmes=f.slice(0,7);await loadBilling();toast('Gasto guardado ✓');render()}
   else if(a==='gdel'){if(!confirm('¿Borrar este gasto?'))return;const c1=await ensureSb();const {error}=await c1.from('expenses').delete().eq('id',v);if(error){toast(error.message);return}await loadBilling();render()}
   else if(a==='orddel'){if(!confirm('¿Borrar el pedido #'+v+'? No se puede deshacer.'))return;
@@ -1804,7 +1808,7 @@ document.addEventListener('click',async e=>{
   else if(a==='dpay'||a==='dfull'){const d=deudas.find(x=>String(x.id)===v);if(!d)return;const left=cur2(d.amount-d.paid);
     const n=a==='dfull'?left:parseFloat(val('ab'+v));if(!(n>0)||n>left){toast('El abono debe ser entre 0 y '+m(left));return}
     if(a==='dfull'&&!confirm('¿Pagar completa: '+m(left)+'?'))return;
-    const c1=await ensureSb();const {error}=await c1.rpc('pay_debt',{debt_id:d.id,pay:n});
+    const c1=await ensureSb();const {error}=await c1.rpc('pay_debt',{debt_id:d.id,pay:n,cash:!!($('#abef')&&$('#abef').checked)});
     if(error){toast(error.message);return}await loadBilling();toast('Abono registrado ✓');render()}
   else if(a==='ddel'){if(!confirm('¿Eliminar esta deuda? Los abonos ya anotados como gasto se conservan.'))return;const c1=await ensureSb();const {error}=await c1.from('debts').delete().eq('id',v);if(error){toast(error.message);return}await loadBilling();render()}
   else if(a==='cscan'){startScan(code=>{const p=byCode(code);if(p){addCompra(p);return false}
