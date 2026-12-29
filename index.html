@@ -6,6 +6,11 @@
 <title>IPOS</title>
 <meta name="claude:search" content="IPOS: tienda en línea tipo mercado local donde varios negocios de un pueblo muestran su catálogo. Los clientes arman un carrito y envían el pedido por WhatsApp al negocio. Incluye panel de administrador con negocios, productos, pedidos y comisión. Parecido a un marketplace o directorio de comercios locales.">
 <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0b4a32">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});</script>
 <style>
 :root{--bg:#eaeded;--card:#fff;--tx:#0f1111;--mu:#565959;--bd:#d5d9d9;--ac:#007185;--price:#b12704;--yel:#ffd814;--org:#ffa41c;--nav:#131921;--nav2:#232f3e;--ok:#067d62;--soft:#f0f2f2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1214;--card:#1b2024;--tx:#e8eaeb;--mu:#9aa3a8;--bd:#333a40;--ac:#4cc3d9;--price:#ff8a65;--soft:#252b30;--nav:#0b0f13;--nav2:#161c22;--ok:#4ade80;color-scheme:dark}}
@@ -625,8 +630,14 @@ async function loadBilling(){
   deudas=dd.data||[];deudaErr=dd.error?dd.error.message:'';
   const cc=await c.from('purchases').select('*').eq('biz',String(bid)).order('created_at',{ascending:false}).limit(30);compras=cc.data||[];compraErr=cc.error?cc.error.message:'';bcust=d.data||[];holds=loadHolds();
 }
+/* descarga de la app: el botón aparece cuando ipos.apk está publicado junto a index.html */
+let apkOk=null;
+function apkCard(){
+  if(apkOk===null){apkOk=false;fetch('ipos.apk',{method:'HEAD'}).then(r=>{if(r.ok&&!(r.headers.get('content-type')||'').includes('text/html')){apkOk=true;render()}}).catch(()=>{})}
+  return apkOk?'<div class="card" style="margin-bottom:14px;text-align:center"><b>📲 App iPOS para Android</b><p class="mu">Descárgala e instálala en tu teléfono.</p><a class="btn big" href="ipos.apk" download="iPOS.apk" style="text-decoration:none">⬇ Descargar APK</a></div>':'';
+}
 function landingHtml(){
-  return `<div class="hero" style="padding:28px 20px"><h2>Facturación y catálogo en línea para tu negocio</h2><p>Emite facturas, controla tus ventas y comparte tu catálogo con un enlace propio.</p></div><div class="card"><b>¿Ya tienes usuario?</b><p class="mu">Toca ☰ y entra con tu usuario y contraseña.</p><button type="button" class="btn org" data-a="menu">Iniciar sesión</button></div><br><div class="card">${devReq()}</div>`;
+  return `<div class="hero" style="padding:28px 20px"><h2>Facturación y catálogo en línea para tu negocio</h2><p>Emite facturas, controla tus ventas y comparte tu catálogo con un enlace propio.</p></div>${apkCard()}<div class="card"><b>¿Ya tienes usuario?</b><p class="mu">Toca ☰ y entra con tu usuario y contraseña.</p><button type="button" class="btn org" data-a="menu">Iniciar sesión</button></div><br><div class="card">${devReq()}</div>`;
 }
 function modCards(){
   const ok=binv.filter(i=>i.status==='emitida'),td=ok.filter(i=>ym(i.issued_at)===ym(new Date())),tot=td.reduce((a,i)=>a+Number(i.total),0);
