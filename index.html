@@ -319,6 +319,14 @@ body.enpanel #app input:focus,body.enpanel #app select:focus,body.enpanel #app t
 body.enpanel #app .btn{border-radius:10px}
 body.enpanel #app .xt,body.enpanel #app .xls,body.enpanel #app .wrap{box-shadow:0 2px 8px rgba(0,0,0,.06);border-radius:14px}
 body.cajero .vtop>.btn,body.cajero .ft:last-child,body.cajero [data-a="invvoid"]{display:none!important}
+#cajb{margin-left:auto;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:12px;padding:10px 14px;font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer}
+#cajb[hidden]{display:none}
+#caj:not([hidden])+#cajb{margin-left:8px}
+.cajaov{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;padding:70px 10px 10px}
+.cajabox{background:var(--bg,#f3f4f6);color:var(--tx);width:100%;max-width:520px;max-height:100%;overflow-y:auto;border-radius:16px;padding:12px}
+.asist{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:8px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.asrow{display:flex;gap:6px}.asrow input{flex:1;min-width:0;margin:0}
+.asist .cpk small{color:var(--mu)}
 </style>
 <style id="tema">
 /* ===== Diseño simple: letras y botones grandes ===== */
@@ -596,6 +604,16 @@ function pageTables(){
 const MODS={res:['#fdf0c8','Apertura y cierre'],prod:['#dbe7ff','Catálogo y precios'],inv:['#e6e0fd','Stock y almacén'],cat:['#ffe6d5','Organizar catálogo'],ped:['#cff5ee','Órdenes y estados'],com:['#eadffd','Abastecimiento'],cxp:['#ffdfe3','Cuentas por pagar'],cxc:['#d5f5e3','Cuentas pendientes'],con:['#fdf0c8','Reportes y balances'],aj:['#e7eaee','Ajustes del sistema'],biz:['#dbe7ff','Tiendas registradas']};
 function modHead(k,l){const d=MODS[k]||['#dbe7ff',''],i=l.indexOf(' ');
   return `<div class="mhead"><button type="button" class="btn sec sm" data-a="atab" data-v="menu">← Menú</button><i style="background:${d[0]}">${l.slice(0,i)}</i><div><h3>${esc(l.slice(i+1))}</h3><small>${d[1]}</small></div></div>`}
+/* asistente de venta: busca y agrega a la factura */
+let asq='',cajaOv=false;
+function asisRes(){
+  const q=asq.trim().toLowerCase();if(!q)return '';
+  const w=q.split(/\s+/),l=S.prods.filter(p=>p.biz===bid&&(hasCode(p,q)||w.every(x=>p.name.toLowerCase().includes(x))));
+  return l.slice(0,5).map(p=>`<button type="button" class="cpk" data-a="asadd" data-v="${esc(p.id)}">${mini(p)}<span>${esc(p.name)}<br><small>${m(p.price)}${p.track?' · hay '+Number(p.stock):''}</small></span><b>＋</b></button>`).join('')||'<p class="mu" style="padding:8px">No encontré ese producto. Usa “Producto Rápido”.</p>';
+}
+function asisAdd(p){if(addLine(p)){asq='';bill.tab='fac';toast('+1 '+p.name);render()}}
+addEventListener('input',e=>{if(e.target.id==='asq'){asq=e.target.value;const o=document.getElementById('asr');if(o)o.innerHTML=asisRes()}});
+addEventListener('keydown',e=>{if(e.target.id!=='asq'||e.key!=='Enter')return;e.preventDefault();const p=byCode(asq.trim());if(p){e.target.value='';asisAdd(p)}});
 async function loadBilling(){
   if(role!=='biz'){binv=[];bset=null;bcust=[];return}
   const c=await ensureSb();
@@ -1433,7 +1451,11 @@ function adminV(){
     return `<p class="psub">Resumen del día • Sesión activa • Acceso rápido a módulos</p><div class="pchips"><span class="${ab?'ok':''}">${ab?'✅ Caja abierta':'🔒 Caja cerrada'}</span><span>🛒 Ventas hoy: ${m(tot)}</span></div>`})():'')+'<div class="menu">'+T.map(([k,l])=>`<button type="button" class="tab ${atab===k?'on':''}" data-a="atab" data-v="${k}"><i>${l.split(' ')[0]}</i>${l.slice(l.indexOf(' ')+1)}</button>`).join('')+(sc?'<button type="button" class="tab" data-a="fb" data-v="'+esc(sc)+'"><i>🏬</i>Mi tienda</button>':'')+'</div>');
   if(sc&&atab==='fac'){const z=S.biz.find(b=>b.id===sc)||{};
     h=`<div class="vtop"><button type="button" class="btn sec sm" data-a="atab" data-v="menu">← Menú</button><b class="vtit">${esc((z.emoji||'🏪')+' '+(z.name||''))} • Panel de Ventas</b><span class="vcaj">👤<span>Cajero: <b>${esc(z.name||'')}</b><small>${sbStatus==='online'?'🟢 Online':'🔴 Sin conexión'}</small></span></span></div><h3 class="vh">🧾 Vender</h3>`}
-  if(sc&&isCaj)h+=`<details class="card" id="mcaja" style="margin-bottom:10px"><summary><b>💰 ${esc(myCaja)}: abrir o cerrar</b></summary>${dayHtml()}</details>`;
+  if(sc&&atab==='fac'){
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    h+=`<div class="asist"><div class="asrow"><input id="asq" autocomplete="off" enterkeyhint="search" placeholder="🔍 Buscar producto o código para agregar" value="${esc(asq)}">${SR?'<button type="button" class="btn sec" data-a="asmic" title="Buscar por voz" aria-label="Buscar por voz">🎤</button>':''}</div><div id="asr">${asisRes()}</div></div>`;
+    if(cajaOv)h+=`<div class="cajaov"><div class="cajabox"><div class="row"><b>💰 Caja ${esc(myCaja)}</b><button type="button" class="btn sec sm" data-a="cajat">✕ Cerrar</button></div>${dayHtml()}</div></div>`;
+  }
   if(sc&&atab==='aj'){
     if(cajeros===null){cajeros=[];cajFn({action:'list'}).then(r=>{cajeros=r.list||[];if(r.list&&r.list.length)render()})}
     h+=`<div class="card" style="margin-bottom:12px"><b>👥 Cajas y cajeros</b><label>Nombre de la caja</label><input id="cjn" maxlength="30" placeholder="Caja 2"><label>Usuario del cajero</label><input id="cju" maxlength="30" autocapitalize="none" autocomplete="off"><label>Contraseña (mínimo 6)</label><input id="cjp" type="password" autocomplete="new-password"><button type="button" class="btn big" data-a="cjadd">Crear cajero</button>${cajeros.map(x=>`<div class="row"><span>${esc(x.caja)} · <b>${esc(x.username)}</b></span><button type="button" class="btn red sm" data-a="cjdel" data-v="${esc(x.id)}">Eliminar</button></div>`).join('')}</div>`}
@@ -1526,8 +1548,12 @@ const NAV0=(()=>{try{return JSON.parse(sessionStorage.getItem('nav'))}catch(e){r
 const hSnap=()=>({k:JSON.stringify([view,atab,fb,pid,!!done,ed?ed.t+':'+(ed.id||'new'):'',menu,plightbox]),view,atab,fb,pid,done,ed,menu,plightbox});
 function render(soft){
   const x=document.querySelector('.xls'),pos=x&&[x.scrollTop,x.scrollLeft,scrollY];
+  if(atab!=='fac'||view!=='panel')cajaOv=false;
   paint(soft);
   pageTables();
+  {let b=document.getElementById('cajb');const top=document.querySelector('.top');
+   if(!b&&top){b=document.createElement('button');b.id='cajb';b.type='button';b.dataset.a='cajat';top.appendChild(b)}
+   if(b){b.hidden=!(view==='panel'&&role==='biz'&&atab==='fac');const ab=cajas.some(x=>!x.closed_at&&(x.caja||'Principal')===myCaja);b.textContent=(ab?'🟢':'🔒')+' Caja'}}
   {let c=document.getElementById('caj');const top=document.querySelector('.top');
    if(!c&&top){c=document.createElement('span');c.id='caj';top.appendChild(c)}
    if(c){const on=view==='panel'&&role==='biz';c.hidden=!on;if(on)c.innerHTML='👤 Cajero: '+esc((S.biz.find(b=>b.id===bid)||{}).name||'')+(sbStatus==='online'?' • <b>Online</b>':' • Sin conexión')}}
@@ -1823,6 +1849,11 @@ document.addEventListener('click',async e=>{
     if(error){toast(error.message);return}compra=[];cprov='';cpay='contado';await loadCatalog();await loadBilling();toast('Compra guardada y existencias cargadas ✓');render()}finally{cBusy=false}}
   else if(a==='cjadd'){const r=await cajFn({action:'create',caja:val('cjn').trim(),username:val('cju').trim().toLowerCase(),password:val('cjp')});if(r.error){toast(r.error);return}toast('Cajero creado ✓');cajeros=null;render()}
   else if(a==='cjdel'){if(!confirm('¿Eliminar este cajero?'))return;const r=await cajFn({action:'delete',id:v});if(r.error){toast(r.error);return}cajeros=null;render()}
+  else if(a==='asadd'){const p=S.prods.find(x=>x.id===v&&x.biz===bid);if(p)asisAdd(p)}
+  else if(a==='asmic'){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;const r=new SR();r.lang='es-HN';
+    r.onresult=ev=>{asq=ev.results[0][0].transcript.replace(/\.$/,'');const i=document.getElementById('asq'),o=document.getElementById('asr');if(i)i.value=asq;if(o)o.innerHTML=asisRes()};
+    r.onerror=()=>toast('No pude escucharte: revisa el permiso del micrófono');r.start();toast('🎤 Di el nombre del producto');return}
+  else if(a==='cajat'){cajaOv=!cajaOv;render()}
   else if(a==='binv'){const iv=binv.find(x=>x.id===v);if(iv)openInv(iv);return}
   else if(a==='invx'){closeInv();return}
   else if(a==='invprint'){document.body.classList.add('printing');window.print();setTimeout(()=>document.body.classList.remove('printing'),600);return}
