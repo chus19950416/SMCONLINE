@@ -2453,37 +2453,79 @@ function qin(p,f){
 /* Sin scroll horizontal */
 html,body{overflow-x:hidden}
 #app .xls,#app .xt,#app .wrap{overflow-x:visible!important;max-width:100%!important}
-#app table{width:100%!important;min-width:0!important}
-#app th,#app td{min-width:0!important;max-width:none!important;white-space:normal!important;overflow-wrap:anywhere;padding:5px 4px!important;position:static!important}
-#app th{overflow-wrap:normal;font-size:12px}
-#app td .qin{min-width:0!important;width:100%!important;margin:0;padding:5px 4px;min-height:0;font-size:13px}
-#app td .qimg+.qin,#app td .mini-img+.qin{width:calc(100% - 52px)!important}
-#app td .btn.sm{padding:5px 7px;min-height:0;min-width:0;margin:1px}
-@media (min-width:1001px){
- #app .xls th:nth-child(2){width:28%}
- #app .xls th:nth-child(4),#app .xls th:nth-child(5),#app .xls th:nth-child(7){width:7%}
- #app td [data-qf="name"]{min-width:120px!important}
- #app td [data-qf="stock"],#app td [data-qf="minst"],#app td [data-qf="cost"],#app td [data-qf="price"]{min-width:52px!important}
+#app table{width:100%!important;min-width:0!important;table-layout:auto}
+#app th,#app td{min-width:0!important;max-width:none!important;white-space:nowrap!important;padding:4px 3px!important;position:static!important;height:auto!important}
+#app th{font-size:11px}
+#app td{font-size:13px}
+#app td br,#app td br~small{display:none}
+#app td .qin{min-width:0!important;width:100%!important;margin:0;padding:4px;min-height:0;font-size:13px}
+#app td .btn.sm{padding:4px 6px;min-height:0;min-width:0;margin:0}
+#app .qmore{display:none}
+@media (min-width:1101px){
+ #app td .qimg+.qin,#app td .mini-img+.qin{width:calc(100% - 52px)!important}
+ #app .xls th:nth-child(2),#app .xt th:first-child{width:24%}
+ #app td [data-qf="name"]{min-width:150px!important}
+ #app td [data-qf="barcode"]{min-width:105px!important}
+ #app td [data-qf="stock"],#app td [data-qf="minst"],#app td [data-qf="cost"],#app td [data-qf="price"]{min-width:44px!important}
+ #app td [data-lf="lot_code"]{width:80px!important}
+ #app td [data-lf="expires_at"]{width:122px!important}
+ #app td div:has(>[data-lf])~div{display:none!important}
+ #app tr.qmulti .qmore{display:inline-block}
 }
-@media (max-width:1000px){
- #app table,#app tbody,#app tr,#app td{display:block;width:100%!important;box-sizing:border-box}
+@media (max-width:1100px){
+ #app table,#app tbody{display:block}
  #app thead,#app tr.qhead{display:none}
- #app tr{border-bottom:3px solid var(--bd);padding:8px}
- #app td{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:0!important;text-align:left!important}
- #app td[data-l]:before{content:attr(data-l);flex:0 0 92px;font-size:12px;opacity:.7}
- #app td>.qin,#app td>div{flex:1 1 0}
- #app td .qin{font-size:16px;border-color:#ccc}
+ #app tr:not(.qhead){display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--bd);padding:4px 6px}
+ #app tr:not(.qhead)>td{display:none;border:0!important}
+ #app tr:not(.qhead)>td.qmain{display:flex;align-items:center;gap:6px;flex:1;min-width:0!important;overflow:hidden;text-overflow:ellipsis}
+ #app tr:not(.qhead)>td.qside{display:block;flex:0 0 58px;text-align:right}
+ #app td.qmain .qin{flex:1;width:0!important;text-overflow:ellipsis}
+ #app tr:not(.qhead)>td.qbtn{display:block;flex:0 0 auto}
+ #app .qmore{display:inline-block;flex:0 0 auto}
 }
+#app tr.qopen{position:fixed!important;z-index:24;top:50%;left:50%;transform:translate(-50%,-50%);width:min(460px,94vw);max-height:88vh;overflow:auto;display:block!important;background:var(--card);border-radius:14px;padding:12px!important;box-shadow:0 0 0 100vmax rgba(0,0,0,.55)}
+#app tr.qopen>td{display:flex!important;flex-wrap:wrap;gap:6px;align-items:center;width:100%;box-sizing:border-box;border:0!important;text-align:left!important;white-space:normal!important}
+#app tr.qopen>td.qbtn{justify-content:flex-end}
+#app tr.qopen>td[data-l]:before{content:attr(data-l);flex:0 0 90px;font-size:12px;opacity:.7}
+#app tr.qopen>td>.qin,#app tr.qopen>td>div{flex:1 1 0;display:flex!important;gap:4px}
+#app tr.qopen .qin{border-color:#ccc;font-size:16px}
+#app tr.qopen .qimg+.qin{width:0!important;flex:1}
 </style>
 <script>
 (()=>{
+  let open=null;
+  const key=r=>{const e=r.querySelector('[data-qp],[data-v]');return e?(e.dataset.qp||e.dataset.v):null};
   const label=()=>document.querySelectorAll('#app table').forEach(t=>{
     let h=[];
     t.querySelectorAll('tr').forEach(r=>{
       if(r.querySelector('th')){h=[...r.children].map(c=>c.textContent.trim());r.classList.add('qhead');return}
-      [...r.children].forEach((c,i)=>{if(h[i]&&!['#','Producto','Acciones'].includes(h[i])&&c.dataset.l!==h[i])c.dataset.l=h[i]});
+      const cells=[...r.children].filter(c=>c.tagName==='TD');
+      cells.forEach((c,i)=>{if(h[i]&&!['#','Producto','Acciones'].includes(h[i]))c.dataset.l=h[i]});
+      let main=h.indexOf('Producto');if(main<0)main=0;
+      if(cells[main])cells[main].classList.add('qmain');
+      let side=cells.filter((c,i)=>['Precio','Stock','Existencia'].includes(h[i]));
+      if(!side.length&&cells[main+1])side=[cells[main+1]];
+      side.forEach(c=>c.classList.add('qside'));
+      r.classList.toggle('qmulti',r.querySelectorAll('[data-lf="lot_code"]').length>1);
+      if(!r.querySelector('.qmore')&&cells.length){
+        const b=document.createElement('button');b.type='button';b.className='btn sec sm qmore';b.textContent='⋯';b.title='Ver todo';
+        const d=document.createElement('td');d.className='qbtn';d.style.cssText='border:0';d.appendChild(b);r.appendChild(d);
+      }
+      r.classList.toggle('qopen',open!==null&&key(r)===open);
     });
+    const head=t.querySelector('tr.qhead');
+    if(head&&!head.querySelector('.qth')){const th=document.createElement('th');th.className='qth';head.appendChild(th)}
   });
+  const shut=()=>{open=null;document.querySelectorAll('tr.qopen').forEach(r=>r.classList.remove('qopen'))};
+  addEventListener('click',e=>{
+    const b=e.target.closest('.qmore');
+    if(b){const r=b.closest('tr');if(r.classList.contains('qopen'))shut();else{shut();open=key(r);r.classList.add('qopen')}return}
+    const o=document.querySelector('tr.qopen');
+    if(o&&e.target===o)shut();
+    else if(o&&!e.target.closest('tr.qopen,#qdlg'))shut();
+    else if(o&&e.target.closest('[data-a]'))shut();
+  },true);
+  addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
   new MutationObserver(label).observe(document.getElementById('app'),{childList:true,subtree:true});
   label();
 })();
