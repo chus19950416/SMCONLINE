@@ -49,7 +49,7 @@ aside{background:var(--card);border:1px solid var(--bd);border-radius:8px;paddin
 .wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;border-bottom:1px solid var(--bd);text-align:left;font-size:14px}
 .badge{font-size:12px;border-radius:8px;padding:2px 8px;background:var(--soft)}
 .cart2{display:grid;grid-template-columns:1fr 320px;gap:16px;align-items:start}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:9px 16px;border-radius:10px;z-index:9}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:9px 16px;border-radius:10px;z-index:50}
 a.btn{display:inline-block;text-decoration:none}
 .bk{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20}.dw{position:fixed;top:0;left:0;bottom:0;width:300px;max-width:86vw;background:var(--card);z-index:21;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 14px;overflow:auto;box-shadow:4px 0 20px rgba(0,0,0,.35)}.dopt{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:var(--soft);border:1px solid var(--bd);border-radius:10px;padding:10px;margin:6px 0;cursor:pointer}.dopt.on{border-color:var(--org)}.df{padding:4px 2px 8px}.err{color:#dc2626;font-size:13px;margin-bottom:6px}
 .qk{cursor:pointer;text-align:left;color:inherit;font:inherit}
@@ -125,6 +125,9 @@ input[type=file]{min-width:0;max-width:100%}
   select{max-width:100%}
 }
 .lnkp{background:none;border:0;color:var(--ac);text-decoration:underline;cursor:pointer;padding:0;font:inherit;text-align:left}
+#qbtn{position:fixed;right:14px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:15;box-shadow:0 3px 12px rgba(0,0,0,.3)}
+#qload{position:fixed;inset:0;z-index:25;overflow:auto;background:var(--bg);padding:calc(14px + env(safe-area-inset-top,0px)) 14px 40px}
+#qload>*{max-width:480px;margin-left:auto;margin-right:auto}#qp{display:block;width:220px;margin:8px auto;border-radius:8px}#qp[hidden]{display:none}
 .isw{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center}
 .isbk{position:absolute;inset:0;background:rgba(0,0,0,.55)}
 .isb{position:relative;background:var(--card);width:min(760px,100%);max-height:90vh;overflow:auto;border-radius:14px 14px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px))}
@@ -2078,6 +2081,69 @@ function renderAiStudio(currentImg){
   </div>`;
 }
 
+
+/* ---- Carga rápida: código + foto + guardar y siguiente ---- */
+let qPhoto='',qBusy=false,qCount=0,qSaved=0;
+const qEl=id=>document.getElementById(id);
+const qBiz=()=>role==='biz'?bid:(qEl('qbiz')||{}).value;
+const qDup=c=>S.prods.find(p=>p.biz===qBiz()&&codes(c).some(x=>hasCode(p,x)));
+function qMsg(t,bad){const m=qEl('qmsg');if(m){m.textContent=t;m.className=bad?'err':'okt'}}
+function qButton(){
+  let b=qEl('qbtn');const show=(role==='biz'||role==='admin')&&view!=='shop'&&!qEl('qload');
+  if(!show){if(b)b.remove();return}
+  if(!b){b=document.createElement('button');b.id='qbtn';b.type='button';b.className='btn org';b.textContent='📷 Carga rápida';b.onclick=qOpen;document.body.appendChild(b)}
+}
+function qOpen(){
+  if(!S.biz.length){toast('Primero crea un negocio');return}
+  const w=document.createElement('div');w.id='qload';
+  w.innerHTML=`<div class="row"><b>Carga rápida</b><button type="button" class="btn sec sm" id="qx">Cerrar</button></div>
+  ${role==='admin'?`<label>Negocio</label><select id="qbiz">${S.biz.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select>`:''}
+  <label>Código de barras</label><div class="row" style="flex-wrap:nowrap"><input id="qc" inputmode="numeric"><button type="button" class="btn sec" id="qs">Escanear</button></div>
+  <label class="btn sec" style="display:block;text-align:center">Tomar foto<input type="file" id="qf" accept="image/*" capture="environment" hidden></label>
+  <img id="qp" alt="Vista previa de la foto" hidden>
+  <label>Nombre</label><input id="qn">
+  <label>Precio de venta (${esc(S.set.cur||'L')})</label><input id="qpr" type="number" min="0" step="0.01" inputmode="decimal">
+  <label>Categoría</label><input id="qcat" list="qcats" placeholder="General"><datalist id="qcats">${allCats().map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+  <label>Descripción (opcional)</label><textarea id="qd" rows="2"></textarea>
+  <div id="qmsg" role="status"></div>
+  <button type="button" class="btn org" id="qg" style="width:100%">Guardar y siguiente</button>`;
+  document.body.appendChild(w);qPhoto='';qCount=0;qButton();
+  qEl('qx').onclick=()=>{w.remove();closeScan();render()};
+  qEl('qs').onclick=()=>startScan(c=>{closeScan();qEl('qc').value=c;qCheck()},'Escanear producto');
+  qEl('qc').onchange=qCheck;
+  qEl('qf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+    try{qPhoto=await qSquare(f);qEl('qp').src=qPhoto;qEl('qp').hidden=false}catch(x){qMsg('No se pudo leer la foto. Tómala otra vez.',true)}};
+  qEl('qg').onclick=qSave;
+}
+function qCheck(){const d=qDup(qEl('qc').value);qMsg(d?'Ese código ya está en “'+d.name+'”':'',!!d)}
+/* cuadro blanco de 700 px sin cortar el producto */
+function qSquare(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();
+  i.onload=()=>{const n=700,c=document.createElement('canvas'),x=c.getContext('2d'),k=n/Math.max(i.width,i.height),w=i.width*k,h=i.height*k;
+    c.width=c.height=n;x.fillStyle='#fff';x.fillRect(0,0,n,n);x.drawImage(i,(n-w)/2,(n-h)/2,w,h);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.75))};
+  i.onerror=()=>{URL.revokeObjectURL(u);no()};i.src=u})}
+async function qSave(){
+  if(qBusy)return;
+  const biz=qBiz(),name=qEl('qn').value.trim(),price=parseFloat(qEl('qpr').value),cat=qEl('qcat').value.trim()||'General',bc=codes(qEl('qc').value).join(',');
+  if(!name||!(price>0)){qMsg('Falta el nombre o el precio.',true);return}
+  if(qDup(bc)){qCheck();return}
+  qBusy=true;qEl('qg').disabled=true;qMsg('Guardando…');
+  try{
+    const id=uid();let imgs=[];
+    if(qPhoto){const c=await ensureSb(),path=biz+'/'+id+'-'+Date.now().toString(36)+'.jpg';
+      const {error}=await c.storage.from('product-images').upload(path,dataUrlToBlob(qPhoto),{contentType:'image/jpeg'});
+      if(error)throw new Error('No se pudo subir la foto: '+error.message);
+      imgs=[c.storage.from('product-images').getPublicUrl(path).data.publicUrl]}
+    const b=S.biz.find(x=>x.id===biz);if(b){const l=catsOf(biz);if(!l.some(c=>c.toLowerCase()===cat.toLowerCase()))b.cats=[...l,cat]}
+    S.prods.push({id,biz,name,price,cat,desc:qEl('qd').value.trim(),imgs,img:imgs[0],barcode:bc,visible:true,tax:'G',kind:'producto',track:false,minst:0,cost:0});
+    await save();
+    if(sbStatus!=='online')throw new Error('No se guardó. Revisa la conexión e intenta otra vez.');
+    ['qc','qn','qpr','qd'].forEach(i=>qEl(i).value='');qPhoto='';qEl('qp').hidden=true;
+    qMsg('Guardado: '+name+' ('+(++qCount)+' en esta sesión)');qEl('qload').scrollTop=0;
+  }catch(e){qMsg((e&&e.message)||'No se pudo guardar.',true)}
+  finally{qBusy=false;const g=qEl('qg');if(g)g.disabled=false}
+}
+setInterval(qButton,800);
+
 window.addEventListener('unhandledrejection',e=>toast('Error: '+((e.reason&&e.reason.message)||e.reason)));
 document.addEventListener('mousemove',e=>{
   const st=e.target.closest&&e.target.closest('#pdStage');
@@ -2138,11 +2204,21 @@ if(window.matchMedia){const mq=window.matchMedia('(max-width:760px)');(mq.addEve
   }
   fnCall('status').then(r=>{needsSetup=!!r.needs_setup;render(true)});
   c.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&role!=='visitor'){role='visitor';bid=null;orders=[];view='shop';render()}});
-  setInterval(async()=>{
-    const ae=document.activeElement;
-    if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return;
-    try{await loadCatalog();await loadOrders();render(true)}catch(e){}
-  },30000);
+  /* clientes: solo se actualiza al volver a la página (máx. cada 10 min).
+     Negocio/admin: pedidos cada 30 s y catálogo cada 5 min. */
+  let lastCat=Date.now();
+  const busy=()=>qEl('qload')||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'');
+  const refresh=async age=>{
+    if(document.hidden||busy())return;
+    try{
+      let changed=false;
+      if(Date.now()-lastCat>age){await loadCatalog();lastCat=Date.now();changed=true}
+      if(role!=='visitor'){const before=JSON.stringify(orders);await loadOrders();changed=changed||before!==JSON.stringify(orders)}
+      if(changed)render(true);
+    }catch(e){}
+  };
+  setInterval(()=>{if(role!=='visitor')refresh(300000)},30000);
+  document.addEventListener('visibilitychange',()=>refresh(600000));
 })();
 </script>
 </body>
