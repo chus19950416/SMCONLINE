@@ -406,7 +406,8 @@ let SNAP=null,session=null,needsSetup=false;
 let productLots=[],inventorySettings=[],expiryDays=30,lotsLoadError='';
 const copy=x=>JSON.parse(JSON.stringify(x));
 const uniqCI=a=>{const seen=new Set(),o=[];for(const c of a){const t=String(c==null?'':c).trim(),k=t.toLowerCase();if(k&&!seen.has(k)){seen.add(k);o.push(t)}}return o};
-const catsOf=id=>{const b=S.biz.find(x=>x.id===id);return uniqCI([...((b&&b.cats)||[]),...S.prods.filter(p=>p.biz===id).map(p=>p.cat||'General')])};
+const up=x=>String(x==null?'':x).toLocaleUpperCase('es');
+const catsOf=id=>{const b=S.biz.find(x=>x.id===id);return uniqCI([...((b&&b.cats)||[]),...S.prods.filter(p=>p.biz===id).map(p=>p.cat||'General')].map(up))};
 const allCats=()=>uniqCI(S.biz.flatMap(b=>catsOf(b.id)));
 const catOpts=(id,sel)=>{const l=catsOf(id);if(!l.some(c=>c.toLowerCase()==='general'))l.unshift('General');const cur=String(sel||'General');if(!l.some(c=>c.toLowerCase()===cur.toLowerCase()))l.push(cur);return l.map(c=>`<option value="${esc(c)}" ${cur.toLowerCase()===c.toLowerCase()?'selected':''}>${esc(c)}</option>`).join('')};
 let bill={tab:'fac',lines:[],name:'',rtn:'',phone:'',disc:'',pay:'efectivo',notes:'',q:'',order:null,month:'',fq:'',rec:'',cdata:false,openTot:false,kindf:'all'},binv=[],bset=null,bcust=[],urlStore=null,billBusy=false,binvView=null;
@@ -1117,9 +1118,9 @@ function shareStore(id){
 }
 const curBz=()=>S.biz.find(b=>b.id===(role==='biz'?bid:(catBiz||(S.biz[0]||{}).id)));
 const fromBiz=r=>({id:r.id,name:r.name,emoji:r.emoji,desc:r.descr,phone:r.phone,cats:Array.isArray(r.cats)?r.cats:[]});
-const toBiz=b=>({id:b.id,name:b.name,emoji:b.emoji||'🏪',descr:b.desc||'',phone:b.phone||'',cats:Array.isArray(b.cats)?b.cats:[]});
-const fromProd=r=>{const im=Array.isArray(r.imgs)&&r.imgs.length?r.imgs:(r.img?[r.img]:[]);return{id:r.id,biz:r.biz,name:r.name,price:Number(r.price),cat:r.cat,desc:r.descr,emoji:r.emoji,off:r.off,imgs:im,img:im[0]||undefined,clicks:Number(r.clicks||0),visible:r.visible!==false,tax:r.tax==='E'?'E':'G',kind:r.kind==='servicio'?'servicio':'producto',barcode:r.barcode||'',track:!!r.track_stock,stock:Number(r.stock||0),minst:Number(r.min_stock||0),cost:Number(r.cost||0)}};
-const toProd=p=>{const im=imgList(p);return{id:p.id,biz:p.biz,name:p.name,price:Number(p.price)||0,cat:p.cat||'General',descr:p.desc||'',emoji:p.emoji||'🛍️',off:!!p.off,imgs:im,img:im[0]||null,visible:p.visible!==false,tax:p.tax==='E'?'E':'G',kind:p.kind==='servicio'?'servicio':'producto',barcode:(p.barcode||'').trim()||null,track_stock:!!p.track,min_stock:Number(p.minst)||0,cost:Number(p.cost)||0}};
+const toBiz=b=>({id:b.id,name:b.name,emoji:b.emoji||'🏪',descr:b.desc||'',phone:b.phone||'',cats:Array.isArray(b.cats)?b.cats.map(up):[]});
+const fromProd=r=>{const im=Array.isArray(r.imgs)&&r.imgs.length?r.imgs:(r.img?[r.img]:[]);return{id:r.id,biz:r.biz,name:up(r.name),price:Number(r.price),cat:up(r.cat),desc:r.descr,emoji:r.emoji,off:r.off,imgs:im,img:im[0]||undefined,clicks:Number(r.clicks||0),visible:r.visible!==false,tax:r.tax==='E'?'E':'G',kind:r.kind==='servicio'?'servicio':'producto',barcode:r.barcode||'',track:!!r.track_stock,stock:Number(r.stock||0),minst:Number(r.min_stock||0),cost:Number(r.cost||0)}};
+const toProd=p=>{const im=imgList(p);return{id:p.id,biz:p.biz,name:up(p.name),price:Number(p.price)||0,cat:up(p.cat||'General'),descr:p.desc||'',emoji:p.emoji||'🛍️',off:!!p.off,imgs:im,img:im[0]||null,visible:p.visible!==false,tax:p.tax==='E'?'E':'G',kind:p.kind==='servicio'?'servicio':'producto',barcode:(p.barcode||'').trim()||null,track_stock:!!p.track,min_stock:Number(p.minst)||0,cost:Number(p.cost)||0}};
 const fromOrder=r=>({id:r.id,biz:r.biz,bizName:r.biz_name,items:Array.isArray(r.items)?r.items:[],total:Number(r.total||0),comm:Number(r.comm||0),status:r.status||'nuevo',ts:Number(r.ts||0)});
 
 async function ensureSb() {
@@ -2536,5 +2537,15 @@ html,body{overflow-x:hidden}
 .pe.has:not(.sm) img{width:100%!important;height:100%!important;object-fit:contain!important}
 .pe.sm img,.th img,.pd-tb img,.mini-img{object-fit:contain!important;background-color:#fff}
 </style>
+<script>
+/* Nombres y categorías siempre en mayúsculas */
+addEventListener('input',e=>{
+  const t=e.target;
+  if(!t.matches||!t.matches('#pn,#pcat,#qn,#qcat,[data-qf="name"],[data-qf="cat"],[id*="cat" i][type="text"],[id*="cat" i]:not([type])')||t.tagName!=='INPUT')return;
+  const a=t.selectionStart,b=t.selectionEnd;t.value=t.value.toLocaleUpperCase('es');
+  try{t.setSelectionRange(a,b)}catch(x){}
+},true);
+</script>
+<style>#pn,#pcat,#pcat option,#qn,#qcat,[data-qf="name"],[data-qf="cat"]{text-transform:uppercase}</style>
 </body>
 </html>
