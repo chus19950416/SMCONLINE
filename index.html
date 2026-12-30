@@ -2343,9 +2343,10 @@ if(window.matchMedia){const mq=window.matchMedia('(max-width:760px)');(mq.addEve
 .qin{width:100%;min-width:70px;padding:5px 6px;border:1px solid transparent;border-radius:8px;background:transparent;color:inherit;font:inherit}
 .qin:hover{border-color:#ccc}.qin:focus{border-color:#067a57;background:#fff;color:#111}
 .qin[data-qf="name"]{min-width:200px;width:calc(100% - 56px);font-weight:700}
+.qin[data-qf="cat"]{min-width:130px}
 .qimg{border:0;background:none;padding:0;cursor:pointer;vertical-align:middle}
 #qdlg{position:fixed;inset:0;background:#0008;z-index:999;display:flex;align-items:center;justify-content:center;padding:16px}
-#qdlg>div{background:#fff;color:#111;border-radius:14px;padding:18px;width:100%;max-width:340px;display:grid;gap:8px;text-align:center}
+#qdlg>div{background:#fff;color:#111;border-radius:14px;padding:18px;width:100%;max-width:340px;max-height:94vh;overflow:auto;display:grid;gap:8px;text-align:center}
 </style>
 <script>
 function qin(p,f){
@@ -2390,7 +2391,8 @@ function qin(p,f){
     if(b){
       close();qid=b.dataset.qi;
       const d=document.createElement('div');d.id='qdlg';
-      d.innerHTML='<div><b>Cambiar foto</b><button type="button" class="btn" data-q="paste">📋 Pegar</button><label class="btn sec">📁 Buscar archivo<input type="file" accept="image/*" hidden></label><label class="btn sec">📷 Tomar foto<input type="file" accept="image/*" capture="environment" hidden></label><small>También puede usar Ctrl+V</small><button type="button" class="btn sec" data-q="x">Cancelar</button></div>';
+      const cur=find(qid),src=cur&&imgSrc(cur);
+      d.innerHTML='<div><b>Cambiar foto</b>'+(src?'<img src="'+esc(src)+'" alt="Foto actual" style="width:100%;max-height:40vh;object-fit:contain;border-radius:10px;background:#f1f3f3">':'<small>Este producto no tiene foto.</small>')+'<button type="button" class="btn" data-q="paste">📋 Pegar</button><label class="btn sec">📁 Buscar archivo<input type="file" accept="image/*" hidden></label><label class="btn sec">📷 Tomar foto<input type="file" accept="image/*" capture="environment" hidden></label><small>También puede usar Ctrl+V</small><button type="button" class="btn sec" data-q="x">Cancelar</button></div>';
       d.onchange=ev=>setImg(ev.target.files[0]);
       d.onclick=async ev=>{
         const k=ev.target.dataset.q;
