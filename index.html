@@ -1320,7 +1320,7 @@ async function uploadImgs(biz,pid){
     if(!src.startsWith('data:image/')||src.startsWith('data:image/svg')){out.push(src);continue}
     const blob=dataUrlToBlob(src),ext=blob.type==='image/png'?'png':blob.type==='image/webp'?'webp':'jpg';
     const path=biz+'/'+pid+'-'+Date.now().toString(36)+k+'.'+ext;
-    const {error}=await c.storage.from('product-images').upload(path,blob,{contentType:blob.type,upsert:false});
+    const {error}=await c.storage.from('product-images').upload(path,blob,{cacheControl:'31536000',contentType:blob.type,upsert:false});
     if(error)throw new Error('No se pudo subir la imagen: '+error.message);
     out.push(c.storage.from('product-images').getPublicUrl(path).data.publicUrl);
   }
@@ -2253,7 +2253,7 @@ async function qSave(){
   try{
     const id=uid();let imgs=[];
     if(qPhoto){const c=await ensureSb(),path=biz+'/'+id+'-'+Date.now().toString(36)+'.jpg';
-      const {error}=await c.storage.from('product-images').upload(path,dataUrlToBlob(qPhoto),{contentType:'image/jpeg'});
+      const {error}=await c.storage.from('product-images').upload(path,dataUrlToBlob(qPhoto),{cacheControl:'31536000',contentType:'image/jpeg'});
       if(error)throw new Error('No se pudo subir la foto: '+error.message);
       imgs=[c.storage.from('product-images').getPublicUrl(path).data.publicUrl]
     }else if(qRemoteImage){imgs=[qRemoteImage]}
@@ -2410,7 +2410,7 @@ function qin(p,f){
     try{
       const blob=await shrink(file,900,.82),c=await ensureSb();
       const path=p.biz+'/'+p.id+'-'+Date.now().toString(36)+'.'+(blob.type.split('/')[1]||'jpg').replace('jpeg','jpg');
-      const {error}=await c.storage.from('product-images').upload(path,blob,{contentType:blob.type});
+      const {error}=await c.storage.from('product-images').upload(path,blob,{cacheControl:'31536000',contentType:blob.type});
       if(error)throw error;
       const url=c.storage.from('product-images').getPublicUrl(path).data.publicUrl;
       const q=find(p.id);if(!q)return;
