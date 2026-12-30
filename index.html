@@ -1083,7 +1083,7 @@ async function isBlob(r){
     }
     return blob;
 }
-document.addEventListener('change',e=>{if(e.target.id==='pn'&&e.target.value.trim().length>=3&&!pimgs.length&&!document.getElementById('isw'))openIs()});
+
 async function pickIs(i){
   const r=isr[i];if(!r)return;
   isMsg='Descargando la foto…';drawIs();
@@ -1544,7 +1544,7 @@ function adminV(){
 <label>Nombre</label><input id="pn" value="${esc(e.name)}" autocomplete="off">
 <label>Precio (${esc(S.set.cur||'L')})</label><input id="pp" type="number" step="0.01" inputmode="decimal" value="${esc(e.price)}">
 <label>Código de barras <span class="mu">(opcional)</span></label><div class="row" style="flex-wrap:nowrap;gap:6px"><input id="pbc" inputmode="text" value="${esc(e.barcode||prefillBc)}" placeholder="Varios códigos separados por coma" autocomplete="off" style="margin:0;flex:1;min-width:0"><button type="button" class="btn sec sm" data-a="scanbc">📷 Escanear</button><button type="button" class="btn sec sm" data-a="gencode" title="Generar código">✨ Generar</button></div><div id="pbcmsg" class="mu" style="margin-bottom:6px"></div>
-<label>Foto <span class="mu">(opcional)</span></label><div id="imgSlot">${imgSlotHtml()}</div><div class="row" style="gap:6px;justify-content:flex-start;margin-bottom:6px"><label class="btn sec" title="Tomar foto" aria-label="Tomar foto" style="cursor:pointer;font-size:26px;display:inline-flex;align-items:center;margin:0">📷<input id="pic" type="file" accept="image/*" capture="environment" hidden></label><label class="btn sec" title="Elegir de la galería" aria-label="Elegir de la galería" style="cursor:pointer;font-size:26px;display:inline-flex;align-items:center;margin:0">🖼️<input id="pi" type="file" accept="image/*" multiple hidden></label><button type="button" class="btn sec sm" data-a="pasteimg">📋 Pegar</button><button type="button" class="btn sec sm" data-a="isopen">🔎 Buscar en internet</button></div>
+<label>Foto <span class="mu">(opcional)</span></label><div id="imgSlot">${imgSlotHtml()}</div><div class="row" style="gap:6px;justify-content:flex-start;margin-bottom:6px"><label class="btn sec" title="Tomar foto" aria-label="Tomar foto" style="cursor:pointer;font-size:26px;display:inline-flex;align-items:center;margin:0">📷<input id="pic" type="file" accept="image/*" capture="environment" hidden></label><label class="btn sec" title="Elegir de la galería" aria-label="Elegir de la galería" style="cursor:pointer;font-size:26px;display:inline-flex;align-items:center;margin:0">🖼️<input id="pi" type="file" accept="image/*" multiple hidden></label><button type="button" class="btn sec sm" data-a="pasteimg">📋 Pegar</button></div>
 <details id="padv" ${e.id?'open':''} style="margin:8px 0"><summary style="font-weight:600">Más opciones <span class="mu">(categoría, impuesto, inventario…)</span></summary>
 <label>Categoría</label><div class="row" style="gap:6px;margin-bottom:6px"><select id="pcat" style="flex:1;margin:0">${catOpts(e.biz||(role==='biz'?bid:(fb!=='all'?fb:(SB[0]||{}).id)),e.cat)}</select><button type="button" class="btn sec sm" data-a="addcat">+ Categoría</button></div>
 <label>Descripción</label><input id="pd" value="${esc(e.desc)}">
@@ -2143,7 +2143,7 @@ function qGo(n){
 }
 async function qNext(){
   if(qStep===1&&qDup(qEl('qc').value)){qCheck();return}
-  if(qStep===1&&qEl('qc').value.trim()&&!qEl('qn').value.trim()){const found=await qLookupBarcode();if(found){qGo(3);return}}
+  
   if(qStep===3&&(!qEl('qn').value.trim()||!(parseFloat(qEl('qpr').value)>0))){qMsg('Falta el nombre o el precio.',true);return}
   qMsg('');qGo(qStep+1);
 }
@@ -2153,7 +2153,7 @@ function qOpen(){
   w.innerHTML=`<div class="row"><b>⚡ Carga rápida</b><button type="button" class="btn sec sm" id="qx">Cerrar</button></div>
   <h3 id="qh"></h3>
   <div class="qst" data-s="1">${role==='admin'?`<label>Negocio</label><select id="qbiz">${S.biz.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select>`:''}
-    <button type="button" class="btn org" id="qs" style="width:100%">📷 Escanear</button><label>O escribe el código (déjalo vacío si no tiene)</label><input id="qc" inputmode="numeric"><small class="mu">Al leer el código, IPOS buscará el producto y su imagen en Open Food Facts. La base de datos tiene mayor cobertura de alimentos y no incluye todos los productos.</small></div>
+    <button type="button" class="btn org" id="qs" style="width:100%">📷 Escanear</button><label>O escribe el código (déjalo vacío si no tiene)</label><input id="qc" inputmode="numeric"></div>
   <div class="qst" data-s="2"><button type="button" class="btn org" id="qcam" style="width:100%">📸 Abrir cámara</button><video id="qv" playsinline muted hidden></video><button type="button" class="btn" id="qshot" style="width:100%" hidden>⭕ Capturar</button><label class="btn sec" style="display:block;text-align:center">Elegir un archivo<input type="file" id="qf" accept="image/*" hidden></label><img id="qp" alt="Vista previa de la foto" hidden></div>
   <div class="qst" data-s="3"><img id="qautoimg" alt="Imagen encontrada en Internet" hidden style="display:block;max-width:180px;max-height:180px;object-fit:contain;margin:8px auto;border-radius:10px"><label>Nombre</label><input id="qn"><label>Precio de venta (${esc(S.set.cur||'L')})</label><input id="qpr" type="number" min="0" step="0.01" inputmode="decimal"><label>Existencia (opcional)</label><input id="qst" type="number" min="0" step="1" inputmode="numeric" placeholder="Unidades que hay"></div>
   <div class="qst" data-s="4"><p id="qsum"></p><label>Categoría</label><input id="qcat" list="qcats" placeholder="General"><datalist id="qcats">${allCats().map(c=>`<option value="${esc(c)}">`).join('')}</datalist><label>Código de lote (opcional)</label><input id="qlot" placeholder="Ej. LOTE-001"><label>Fecha de vencimiento (opcional)</label><input id="qexp" type="date"><small class="mu">Si ingresas lote o vencimiento, se registrará el lote con la existencia inicial.</small><label>Descripción (opcional)</label><textarea id="qd" rows="2"></textarea></div>
@@ -2162,8 +2162,8 @@ function qOpen(){
   document.body.appendChild(w);qPhoto='';qRemoteImage='';qCount=0;qGo(1);
   qEl('qcam').onclick=qCamOn;qEl('qshot').onclick=qShot;qEl('qbk').onclick=()=>{qMsg('');qGo(qStep-1)};qEl('qnx').onclick=qNext;
   qEl('qx').onclick=()=>{qCamOff();w.remove();closeScan();render()};
-  qEl('qs').onclick=()=>startScan(async c=>{closeScan();qEl('qc').value=c;qCheck();if(!qDup(c)){const found=await qLookupBarcode();qGo(found?3:2)}},'Escanear producto');
-  qEl('qc').onchange=async()=>{qCheck();if(qEl('qc').value.trim()&&!qDup(qEl('qc').value)){const found=await qLookupBarcode();if(found)qGo(3)}};
+  qEl('qs').onclick=()=>startScan(async c=>{closeScan();qEl('qc').value=c;qCheck();if(!qDup(c))qGo(2)},'Escanear producto');
+  qEl('qc').onchange=()=>qCheck();
   qEl('qf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;qCamOff();
     try{qPhoto=await qSquare(f);qRemoteImage='';qEl('qp').src=qPhoto;qEl('qp').hidden=false;if(qEl('qautoimg')){qEl('qautoimg').src=qPhoto;qEl('qautoimg').hidden=false}qMsg('')}catch(x){qMsg('No se pudo leer la foto. Tómala otra vez.',true)}};
   qEl('qg').onclick=qSave;
