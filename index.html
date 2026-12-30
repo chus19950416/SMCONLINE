@@ -127,7 +127,7 @@ input[type=file]{min-width:0;max-width:100%}
 .lnkp{background:none;border:0;color:var(--ac);text-decoration:underline;cursor:pointer;padding:0;font:inherit;text-align:left}
 #qbtn{position:fixed;right:14px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:15;box-shadow:0 3px 12px rgba(0,0,0,.3)}
 #qload{position:fixed;inset:0;z-index:25;overflow:auto;background:var(--bg);padding:calc(14px + env(safe-area-inset-top,0px)) 14px 40px}
-#qload{display:flex;flex-direction:column;align-items:center;gap:6px}#qload>*{width:100%;max-width:480px;flex-shrink:0;box-sizing:border-box}#qload>label{margin:6px 0 0}#qp{display:block;width:220px;margin:8px auto;border-radius:8px}#qp[hidden]{display:none}#qload [hidden]{display:none!important}#qload .qst input,#qload .qst select,#qload .qst textarea{width:100%;box-sizing:border-box;margin-bottom:8px}
+#qload{display:flex;flex-direction:column;align-items:center;gap:6px}#qload>*{width:100%;max-width:480px;flex-shrink:0;box-sizing:border-box}#qload>label{margin:6px 0 0}#qp{display:block;width:220px;margin:8px auto;border-radius:8px}#qp[hidden]{display:none}#qv{width:100%;max-height:50vh;background:#000;border-radius:8px;margin:8px 0}#qload [hidden]{display:none!important}#qload .qst input,#qload .qst select,#qload .qst textarea{width:100%;box-sizing:border-box;margin-bottom:8px}
 .isw{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center}
 .isbk{position:absolute;inset:0;background:rgba(0,0,0,.55)}
 .isb{position:relative;background:var(--card);width:min(760px,100%);max-height:90vh;overflow:auto;border-radius:14px 14px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px))}
@@ -2092,11 +2092,24 @@ function qMsg(t,bad){const m=qEl('qmsg');if(m){m.textContent=t;m.className=bad?'
 document.addEventListener('click',e=>{if(e.target.closest('[data-a="atab"][data-v="carga"]')){e.preventDefault();e.stopPropagation();qOpen()}},true);
 let qStep=1;
 const QT=['Escanea el código','Toma la foto','¿Qué es y cuánto cuesta?','Revisa y guarda'];
+let qStream=null;
+function qCamOff(){if(qStream)qStream.getTracks().forEach(t=>t.stop());qStream=null;const v=qEl('qv');if(v){v.hidden=true;v.srcObject=null;qEl('qshot').hidden=true}}
+async function qCamOn(){
+  try{qCamOff();const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false});
+    if(!qEl('qload')||qStep!==2){st.getTracks().forEach(t=>t.stop());return}
+    qStream=st;const v=qEl('qv');v.srcObject=st;v.hidden=false;qEl('qshot').hidden=false;qEl('qp').hidden=true;await v.play();qMsg('')}
+  catch(e){qMsg('No se pudo abrir la cámara. Permite el acceso en el navegador o elige un archivo.',true)}
+}
+function qShot(){const v=qEl('qv');if(!v.videoWidth)return;
+  const n=700,c=document.createElement('canvas'),x=c.getContext('2d'),k=n/Math.max(v.videoWidth,v.videoHeight),w=v.videoWidth*k,h=v.videoHeight*k;
+  c.width=c.height=n;x.fillStyle='#fff';x.fillRect(0,0,n,n);x.drawImage(v,(n-w)/2,(n-h)/2,w,h);
+  qPhoto=c.toDataURL('image/jpeg',.75);qCamOff();qEl('qp').src=qPhoto;qEl('qp').hidden=false}
 function qGo(n){
+  qCamOff();
   qStep=n;document.querySelectorAll('#qload .qst').forEach(d=>d.hidden=+d.dataset.s!==n);
   qEl('qh').textContent='Paso '+n+' de 4: '+QT[n-1];
   qEl('qbk').hidden=n===1;qEl('qnx').hidden=n===4;qEl('qg').hidden=n!==4;
-  if(n===4)qEl('qsum').textContent=qEl('qn').value+' · '+(S.set.cur||'L')+' '+qEl('qpr').value+(qPhoto?' · con foto':' · SIN FOTO')+(qEl('qc').value?' · código '+qEl('qc').value:' · sin código');
+  if(n===4)qEl('qsum').textContent=qEl('qn').value+' · '+(S.set.cur||'L')+' '+qEl('qpr').value+(qEl('qst').value?' · existencia '+qEl('qst').value:' · sin inventario')+(qPhoto?' · con foto':' · SIN FOTO')+(qEl('qc').value?' · código '+qEl('qc').value:' · sin código');
   qEl('qload').scrollTop=0;
 }
 function qNext(){
@@ -2111,17 +2124,17 @@ function qOpen(){
   <h3 id="qh"></h3>
   <div class="qst" data-s="1">${role==='admin'?`<label>Negocio</label><select id="qbiz">${S.biz.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select>`:''}
     <button type="button" class="btn org" id="qs" style="width:100%">📷 Escanear</button><label>O escribe el código (déjalo vacío si no tiene)</label><input id="qc" inputmode="numeric"></div>
-  <div class="qst" data-s="2"><label class="btn org" style="display:block;text-align:center">📸 Tomar foto<input type="file" id="qf" accept="image/*" capture="environment" hidden></label><img id="qp" alt="Vista previa de la foto" hidden></div>
-  <div class="qst" data-s="3"><label>Nombre</label><input id="qn"><label>Precio de venta (${esc(S.set.cur||'L')})</label><input id="qpr" type="number" min="0" step="0.01" inputmode="decimal"></div>
+  <div class="qst" data-s="2"><button type="button" class="btn org" id="qcam" style="width:100%">📸 Abrir cámara</button><video id="qv" playsinline muted hidden></video><button type="button" class="btn" id="qshot" style="width:100%" hidden>⭕ Capturar</button><label class="btn sec" style="display:block;text-align:center">Elegir un archivo<input type="file" id="qf" accept="image/*" hidden></label><img id="qp" alt="Vista previa de la foto" hidden></div>
+  <div class="qst" data-s="3"><label>Nombre</label><input id="qn"><label>Precio de venta (${esc(S.set.cur||'L')})</label><input id="qpr" type="number" min="0" step="0.01" inputmode="decimal"><label>Existencia (opcional)</label><input id="qst" type="number" min="0" step="1" inputmode="numeric" placeholder="Unidades que hay"></div>
   <div class="qst" data-s="4"><p id="qsum"></p><label>Categoría</label><input id="qcat" list="qcats" placeholder="General"><datalist id="qcats">${allCats().map(c=>`<option value="${esc(c)}">`).join('')}</datalist><label>Descripción (opcional)</label><textarea id="qd" rows="2"></textarea></div>
   <div id="qmsg" role="status"></div>
   <div class="row" style="flex-wrap:nowrap"><button type="button" class="btn sec" id="qbk">← Atrás</button><button type="button" class="btn" id="qnx" style="flex:1">Siguiente →</button><button type="button" class="btn org" id="qg" style="flex:1">Guardar y siguiente</button></div>`;
   document.body.appendChild(w);qPhoto='';qCount=0;qGo(1);
-  qEl('qbk').onclick=()=>{qMsg('');qGo(qStep-1)};qEl('qnx').onclick=qNext;
-  qEl('qx').onclick=()=>{w.remove();closeScan();render()};
+  qEl('qcam').onclick=qCamOn;qEl('qshot').onclick=qShot;qEl('qbk').onclick=()=>{qMsg('');qGo(qStep-1)};qEl('qnx').onclick=qNext;
+  qEl('qx').onclick=()=>{qCamOff();w.remove();closeScan();render()};
   qEl('qs').onclick=()=>startScan(c=>{closeScan();qEl('qc').value=c;qCheck();if(!qDup(c))qGo(2)},'Escanear producto');
   qEl('qc').onchange=qCheck;
-  qEl('qf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  qEl('qf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;qCamOff();
     try{qPhoto=await qSquare(f);qEl('qp').src=qPhoto;qEl('qp').hidden=false;qMsg('')}catch(x){qMsg('No se pudo leer la foto. Tómala otra vez.',true)}};
   qEl('qg').onclick=qSave;
 }
@@ -2136,6 +2149,7 @@ async function qSave(){
   const biz=qBiz(),name=qEl('qn').value.trim(),price=parseFloat(qEl('qpr').value),cat=qEl('qcat').value.trim()||'General',bc=codes(qEl('qc').value).join(',');
   if(!name||!(price>0)){qMsg('Falta el nombre o el precio.',true);return}
   if(qDup(bc)){qCheck();return}
+  const stock=parseFloat(qEl('qst').value);
   qBusy=true;qEl('qg').disabled=true;qMsg('Guardando…');
   try{
     const id=uid();let imgs=[];
@@ -2144,11 +2158,14 @@ async function qSave(){
       if(error)throw new Error('No se pudo subir la foto: '+error.message);
       imgs=[c.storage.from('product-images').getPublicUrl(path).data.publicUrl]}
     const b=S.biz.find(x=>x.id===biz);if(b){const l=catsOf(biz);if(!l.some(c=>c.toLowerCase()===cat.toLowerCase()))b.cats=[...l,cat]}
-    S.prods.push({id,biz,name,price,cat,desc:qEl('qd').value.trim(),imgs,img:imgs[0],barcode:bc,visible:true,tax:'G',kind:'producto',track:false,minst:0,cost:0});
+    S.prods.push({id,biz,name,price,cat,desc:qEl('qd').value.trim(),imgs,img:imgs[0],barcode:bc,visible:true,tax:'G',kind:'producto',track:stock>=0,stock:0,minst:0,cost:0});
     await save();
     if(sbStatus!=='online')throw new Error('No se guardó. Revisa la conexión e intenta otra vez.');
-    ['qc','qn','qpr','qd'].forEach(i=>qEl(i).value='');qPhoto='';qEl('qp').hidden=true;qGo(1);
-    qMsg('Guardado: '+name+' ('+(++qCount)+' en esta sesión)');qEl('qload').scrollTop=0;
+    let warn='';
+    if(stock>0){const c=await ensureSb(),r=await c.rpc('stock_adjust',{p_pid:id,p_delta:stock,p_reason:'inicial'});
+      if(r.error)warn=' Pero la existencia NO se guardó; agrégala en Inventario.';else{const p=S.prods.find(x=>x.id===id);if(p)p.stock=stock}}
+    ['qc','qn','qpr','qst','qd'].forEach(i=>qEl(i).value='');qPhoto='';qEl('qp').hidden=true;qGo(1);
+    qMsg('Guardado: '+name+' ('+(++qCount)+' en esta sesión).'+warn,!!warn);qEl('qload').scrollTop=0;
   }catch(e){qMsg((e&&e.message)||'No se pudo guardar.',true)}
   finally{qBusy=false;const g=qEl('qg');if(g)g.disabled=false}
 }
