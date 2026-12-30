@@ -1559,7 +1559,7 @@ function adminV(){
     if(sc)h+='<div class="row" style="justify-content:flex-start;margin-bottom:8px"><button type="button" class="btn sm" data-a="genall">✨ Generar códigos faltantes</button><button type="button" class="btn sec sm" data-a="lbl" data-v="">🏷️ Todas las etiquetas</button></div>';
     h+=`<div class="mu" style="margin-bottom:8px">Mostrando ${visSP.length} de ${SP.length} productos</div>`;
     h+=tbl(['Producto','Precio','Categoría','Stock','Acciones'],visSP.map(p=>{const bt=(a,t,l,c)=>`<button type="button" class="btn ${c||'sec'} sm" data-a="${a}" data-v="${esc(p.id)}" title="${l}" aria-label="${l}">${t}</button>`;
-      return [`${mini(p)}<b>${esc(p.name)}</b>${sc?'':'<br><small>'+esc((S.biz.find(x=>x.id===p.biz)||{}).name||'—')+'</small>'}`,m(p.price),esc(p.cat||'General'),p.track?Number(p.stock):'—',
+      return [`<button type="button" class="qimg" data-qi="${esc(p.id)}" title="Cambiar foto">${mini(p)}</button>${qin(p,'name')}${sc?'':'<br><small>'+esc((S.biz.find(x=>x.id===p.biz)||{}).name||'—')+'</small>'}`,qin(p,'price'),qin(p,'cat'),qin(p,'stock'),
       (imgSrc(p)?bt('dlprodimg','⬇','Descargar foto'):'')+bt('tvis',p.visible===false?'🚫':'👁','Mostrar u ocultar del catálogo')+bt('toff',p.off?'⛔':'✅','Disponible o agotado')+bt('eprod','✏️','Editar')+(sc&&codes(p.barcode).length?bt('lbl','🏷️','Etiqueta'):'')+bt('dprod','🗑️','Borrar','red')]}));
     h+=pager('amore',alim,Math.ceil(SP.length/PA));
   }
@@ -2337,6 +2337,77 @@ if(window.matchMedia){const mq=window.matchMedia('(max-width:760px)');(mq.addEve
     if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return;
     try{await loadCatalog();await loadOrders();render(true)}catch(e){}
   },30000);
+})();
+</script>
+<style>
+.qin{width:100%;min-width:70px;padding:5px 6px;border:1px solid transparent;border-radius:8px;background:transparent;color:inherit;font:inherit}
+.qin:hover{border-color:#ccc}.qin:focus{border-color:#067a57;background:#fff;color:#111}
+.qin[data-qf="name"]{min-width:200px;width:calc(100% - 56px);font-weight:700}
+.qimg{border:0;background:none;padding:0;cursor:pointer;vertical-align:middle}
+#qdlg{position:fixed;inset:0;background:#0008;z-index:999;display:flex;align-items:center;justify-content:center;padding:16px}
+#qdlg>div{background:#fff;color:#111;border-radius:14px;padding:18px;width:100%;max-width:340px;display:grid;gap:8px;text-align:center}
+</style>
+<script>
+function qin(p,f){
+  const v=f==='cat'?(p.cat||'General'):f==='stock'?(p.track?Number(p.stock):''):p[f];
+  const t=f==='price'||f==='stock'?'type="number" min="0" step="'+(f==='price'?'0.01':'any')+'"':'type="text"';
+  return `<input class="qin" ${t} data-qf="${f}" data-qp="${esc(p.id)}" value="${esc(v)}"${f==='stock'?' placeholder="—"':''}>`;
+}
+(()=>{
+  let chain=Promise.resolve(),qid=null;
+  const find=id=>S.prods.find(p=>p.id===id&&(role==='admin'||p.biz===bid));
+  const persist=redraw=>chain=chain.then(async()=>{await save(true);const ok=sbStatus!=='error';if(!ok||redraw)render();return ok});
+  addEventListener('change',e=>{
+    const t=e.target,f=t.dataset&&t.dataset.qf;if(!f)return;
+    const p=find(t.dataset.qp);if(!p)return;
+    const v=t.value.trim();
+    if(f==='name'){if(!v){t.value=p.name;return}p.name=v}
+    else if(f==='cat'){p.cat=v||'General';const b=S.biz.find(x=>x.id===p.biz);if(b){const L=catsOf(b.id);if(!L.some(c=>c.toLowerCase()===p.cat.toLowerCase())){L.push(p.cat);b.cats=L}}}
+    else if(f==='stock'){if(v===''){p.track=false}else{if(!(+v>=0)){t.value=p.stock;return}p.track=true;p.stock=+v}}
+    else{if(v===''||!(+v>=0)){t.value=p.price;return}p.price=+v}
+    persist().then(ok=>{if(ok)toast('Guardado ✓')});
+  });
+  addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.qf)e.target.blur();if(e.key==='Escape')close()});
+  const close=()=>{const d=document.getElementById('qdlg');if(d)d.remove();qid=null};
+  async function setImg(file){
+    const p=find(qid);if(!p||!file)return;
+    if(!file.type.startsWith('image/')){toast('Eso no es una imagen');return}
+    close();toast('Subiendo foto…');
+    try{
+      const blob=await shrink(file,900,.82),c=await ensureSb();
+      const path=p.biz+'/'+p.id+'-'+Date.now().toString(36)+'.'+(blob.type.split('/')[1]||'jpg').replace('jpeg','jpg');
+      const {error}=await c.storage.from('product-images').upload(path,blob,{contentType:blob.type});
+      if(error)throw error;
+      const url=c.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+      const q=find(p.id);if(!q)return;
+      const list=imgList(q),old=list[0];
+      q.imgs=[url,...list.slice(1)];q.img=url;
+      if(await persist(true)){toast('Foto actualizada ✓');if(old)removeOldImgs([old])}
+    }catch(e){toast('No se pudo cambiar la foto: '+(e.message||e))}
+  }
+  addEventListener('click',e=>{
+    const b=e.target.closest('[data-qi]');
+    if(b){
+      close();qid=b.dataset.qi;
+      const d=document.createElement('div');d.id='qdlg';
+      d.innerHTML='<div><b>Cambiar foto</b><button type="button" class="btn" data-q="paste">📋 Pegar</button><label class="btn sec">📁 Buscar archivo<input type="file" accept="image/*" hidden></label><label class="btn sec">📷 Tomar foto<input type="file" accept="image/*" capture="environment" hidden></label><small>También puede usar Ctrl+V</small><button type="button" class="btn sec" data-q="x">Cancelar</button></div>';
+      d.onchange=ev=>setImg(ev.target.files[0]);
+      d.onclick=async ev=>{
+        const k=ev.target.dataset.q;
+        if(ev.target===d||k==='x')return close();
+        if(k==='paste'){
+          try{for(const it of await navigator.clipboard.read()){const ty=it.types.find(x=>x.startsWith('image/'));if(ty)return setImg(await it.getType(ty))}toast('No hay imagen copiada')}
+          catch(err){toast('Use Ctrl+V para pegar')}
+        }
+      };
+      document.body.appendChild(d);
+    }
+  });
+  addEventListener('paste',e=>{
+    if(!qid)return;
+    const f=[...(e.clipboardData.files||[])].find(x=>x.type.startsWith('image/'));
+    if(!f)return;e.preventDefault();e.stopImmediatePropagation();setImg(f);
+  },true);
 })();
 </script>
 </body>
