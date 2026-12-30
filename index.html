@@ -2113,7 +2113,7 @@ function renderAiStudio(currentImg){
 }
 
 /* ---- Carga rápida: código + foto + guardar y siguiente ---- */
-let qPhoto='',qBusy=false,qCount=0,qSaved=0;
+let qPhoto='',qRemoteImage='',qLookupBusy=false,qLookupSeq=0,qBusy=false,qCount=0,qSaved=0;
 const qEl=id=>document.getElementById(id);
 const qBiz=()=>role==='biz'?bid:(qEl('qbiz')||{}).value;
 const qDup=c=>S.prods.find(p=>p.biz===qBiz()&&codes(c).some(x=>hasCode(p,x)));
@@ -2132,7 +2132,7 @@ async function qCamOn(){
 function qShot(){const v=qEl('qv');if(!v.videoWidth)return;
   const n=700,c=document.createElement('canvas'),x=c.getContext('2d'),k=n/Math.max(v.videoWidth,v.videoHeight),w=v.videoWidth*k,h=v.videoHeight*k;
   c.width=c.height=n;x.fillStyle='#fff';x.fillRect(0,0,n,n);x.drawImage(v,(n-w)/2,(n-h)/2,w,h);
-  qPhoto=c.toDataURL('image/jpeg',.75);qCamOff();qEl('qp').src=qPhoto;qEl('qp').hidden=false}
+  qPhoto=c.toDataURL('image/jpeg',.75);qRemoteImage='';qCamOff();qEl('qp').src=qPhoto;qEl('qp').hidden=false;if(qEl('qautoimg')){qEl('qautoimg').src=qPhoto;qEl('qautoimg').hidden=false}}
 function qGo(n){
   qCamOff();
   qStep=n;document.querySelectorAll('#qload .qst').forEach(d=>d.hidden=+d.dataset.s!==n);
@@ -2141,8 +2141,9 @@ function qGo(n){
   if(n===4)qEl('qsum').textContent=qEl('qn').value+' · '+(S.set.cur||'L')+' '+qEl('qpr').value+(qEl('qst').value?' · existencia '+qEl('qst').value:' · sin inventario')+(qPhoto?' · con foto':' · SIN FOTO')+(qEl('qc').value?' · código '+qEl('qc').value:' · sin código')+(qEl('qlot')&&qEl('qlot').value?' · lote '+qEl('qlot').value:'')+(qEl('qexp')&&qEl('qexp').value?' · vence '+qEl('qexp').value:'');
   qEl('qload').scrollTop=0;
 }
-function qNext(){
+async function qNext(){
   if(qStep===1&&qDup(qEl('qc').value)){qCheck();return}
+  if(qStep===1&&qEl('qc').value.trim()&&!qEl('qn').value.trim()){const found=await qLookupBarcode();if(found){qGo(3);return}}
   if(qStep===3&&(!qEl('qn').value.trim()||!(parseFloat(qEl('qpr').value)>0))){qMsg('Falta el nombre o el precio.',true);return}
   qMsg('');qGo(qStep+1);
 }
@@ -2152,22 +2153,48 @@ function qOpen(){
   w.innerHTML=`<div class="row"><b>⚡ Carga rápida</b><button type="button" class="btn sec sm" id="qx">Cerrar</button></div>
   <h3 id="qh"></h3>
   <div class="qst" data-s="1">${role==='admin'?`<label>Negocio</label><select id="qbiz">${S.biz.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select>`:''}
-    <button type="button" class="btn org" id="qs" style="width:100%">📷 Escanear</button><label>O escribe el código (déjalo vacío si no tiene)</label><input id="qc" inputmode="numeric"></div>
+    <button type="button" class="btn org" id="qs" style="width:100%">📷 Escanear</button><label>O escribe el código (déjalo vacío si no tiene)</label><input id="qc" inputmode="numeric"><small class="mu">Al leer el código, IPOS buscará el producto y su imagen en Open Food Facts. La base de datos tiene mayor cobertura de alimentos y no incluye todos los productos.</small></div>
   <div class="qst" data-s="2"><button type="button" class="btn org" id="qcam" style="width:100%">📸 Abrir cámara</button><video id="qv" playsinline muted hidden></video><button type="button" class="btn" id="qshot" style="width:100%" hidden>⭕ Capturar</button><label class="btn sec" style="display:block;text-align:center">Elegir un archivo<input type="file" id="qf" accept="image/*" hidden></label><img id="qp" alt="Vista previa de la foto" hidden></div>
-  <div class="qst" data-s="3"><label>Nombre</label><input id="qn"><label>Precio de venta (${esc(S.set.cur||'L')})</label><input id="qpr" type="number" min="0" step="0.01" inputmode="decimal"><label>Existencia (opcional)</label><input id="qst" type="number" min="0" step="1" inputmode="numeric" placeholder="Unidades que hay"></div>
+  <div class="qst" data-s="3"><img id="qautoimg" alt="Imagen encontrada en Internet" hidden style="display:block;max-width:180px;max-height:180px;object-fit:contain;margin:8px auto;border-radius:10px"><label>Nombre</label><input id="qn"><label>Precio de venta (${esc(S.set.cur||'L')})</label><input id="qpr" type="number" min="0" step="0.01" inputmode="decimal"><label>Existencia (opcional)</label><input id="qst" type="number" min="0" step="1" inputmode="numeric" placeholder="Unidades que hay"></div>
   <div class="qst" data-s="4"><p id="qsum"></p><label>Categoría</label><input id="qcat" list="qcats" placeholder="General"><datalist id="qcats">${allCats().map(c=>`<option value="${esc(c)}">`).join('')}</datalist><label>Código de lote (opcional)</label><input id="qlot" placeholder="Ej. LOTE-001"><label>Fecha de vencimiento (opcional)</label><input id="qexp" type="date"><small class="mu">Si ingresas lote o vencimiento, se registrará el lote con la existencia inicial.</small><label>Descripción (opcional)</label><textarea id="qd" rows="2"></textarea></div>
   <div id="qmsg" role="status"></div>
   <div class="row" style="flex-wrap:nowrap"><button type="button" class="btn sec" id="qbk">← Atrás</button><button type="button" class="btn" id="qnx" style="flex:1">Siguiente →</button><button type="button" class="btn org" id="qg" style="flex:1">Guardar y siguiente</button></div>`;
-  document.body.appendChild(w);qPhoto='';qCount=0;qGo(1);
+  document.body.appendChild(w);qPhoto='';qRemoteImage='';qCount=0;qGo(1);
   qEl('qcam').onclick=qCamOn;qEl('qshot').onclick=qShot;qEl('qbk').onclick=()=>{qMsg('');qGo(qStep-1)};qEl('qnx').onclick=qNext;
   qEl('qx').onclick=()=>{qCamOff();w.remove();closeScan();render()};
-  qEl('qs').onclick=()=>startScan(c=>{closeScan();qEl('qc').value=c;qCheck();if(!qDup(c))qGo(2)},'Escanear producto');
-  qEl('qc').onchange=qCheck;
+  qEl('qs').onclick=()=>startScan(async c=>{closeScan();qEl('qc').value=c;qCheck();if(!qDup(c)){const found=await qLookupBarcode();qGo(found?3:2)}},'Escanear producto');
+  qEl('qc').onchange=async()=>{qCheck();if(qEl('qc').value.trim()&&!qDup(qEl('qc').value)){const found=await qLookupBarcode();if(found)qGo(3)}};
   qEl('qf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;qCamOff();
-    try{qPhoto=await qSquare(f);qEl('qp').src=qPhoto;qEl('qp').hidden=false;qMsg('')}catch(x){qMsg('No se pudo leer la foto. Tómala otra vez.',true)}};
+    try{qPhoto=await qSquare(f);qRemoteImage='';qEl('qp').src=qPhoto;qEl('qp').hidden=false;if(qEl('qautoimg')){qEl('qautoimg').src=qPhoto;qEl('qautoimg').hidden=false}qMsg('')}catch(x){qMsg('No se pudo leer la foto. Tómala otra vez.',true)}};
   qEl('qg').onclick=qSave;
 }
 function qCheck(){const d=qDup(qEl('qc').value);qMsg(d?'Ese código ya está en “'+d.name+'”':'',!!d)}
+/* Busca el código de barras en Open Food Facts y propone nombre e imagen. */
+async function qLookupBarcode(){
+  const code=(qEl('qc')?.value||'').trim();
+  if(!code)return false;
+  const dup=qDup(code);if(dup){qCheck();return false}
+  const seq=++qLookupSeq;
+  qLookupBusy=true;qMsg('Buscando producto por código de barras en Internet…');
+  try{
+    const url='https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields=code,product_name,product_name_es,brands,quantity,image_front_url,image_url';
+    const res=await fetch(url,{headers:{'Accept':'application/json'}});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const data=await res.json();
+    if(seq!==qLookupSeq)return false;
+    const p=data&&data.product;
+    if(data.status!==1||!p){qMsg('No encontré ese código en la base de productos. Puedes continuar y completar los datos manualmente.',true);return false}
+    const name=(p.product_name_es||p.product_name||'').trim();
+    const brand=(p.brands||'').split(',')[0].trim();
+    const fullName=name?(brand&&!name.toLowerCase().includes(brand.toLowerCase())?brand+' '+name:name):brand;
+    if(fullName&&!qEl('qn').value.trim())qEl('qn').value=fullName;
+    const photo=p.image_front_url||p.image_url||'';
+    if(photo){qRemoteImage=photo;qPhoto='';qEl('qp').src=photo;qEl('qp').hidden=false;if(qEl('qautoimg')){qEl('qautoimg').src=photo;qEl('qautoimg').hidden=false}}
+    qMsg('Producto encontrado'+(fullName?': '+fullName:'')+(photo?' · imagen encontrada':' · sin imagen disponible')+'. Revisa los datos antes de guardar.');
+    return true;
+  }catch(err){if(seq===qLookupSeq)qMsg('No se pudo consultar Internet. Revisa la conexión; puedes continuar manualmente.',true);return false}
+  finally{if(seq===qLookupSeq)qLookupBusy=false}
+}
 /* cuadro blanco de 700 px sin cortar el producto */
 function qSquare(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();
   i.onload=()=>{const n=700,c=document.createElement('canvas'),x=c.getContext('2d'),k=n/Math.max(i.width,i.height),w=i.width*k,h=i.height*k;
@@ -2185,7 +2212,8 @@ async function qSave(){
     if(qPhoto){const c=await ensureSb(),path=biz+'/'+id+'-'+Date.now().toString(36)+'.jpg';
       const {error}=await c.storage.from('product-images').upload(path,dataUrlToBlob(qPhoto),{contentType:'image/jpeg'});
       if(error)throw new Error('No se pudo subir la foto: '+error.message);
-      imgs=[c.storage.from('product-images').getPublicUrl(path).data.publicUrl]}
+      imgs=[c.storage.from('product-images').getPublicUrl(path).data.publicUrl]
+    }else if(qRemoteImage){imgs=[qRemoteImage]}
     const b=S.biz.find(x=>x.id===biz);if(b){const l=catsOf(biz);if(!l.some(c=>c.toLowerCase()===cat.toLowerCase()))b.cats=[...l,cat]}
     S.prods.push({id,biz,name,price,cat,desc:qEl('qd').value.trim(),imgs,img:imgs[0],barcode:bc,visible:true,tax:'G',kind:'producto',track:stock>=0,stock:0,minst:0,cost:0});
     await save();
@@ -2195,7 +2223,7 @@ async function qSave(){
       if(r.error)warn=' Pero la existencia NO se guardó; agrégala en Inventario.';else{const p=S.prods.find(x=>x.id===id);if(p)p.stock=stock}}
     const lotCode=qEl('qlot').value.trim(),expires=qEl('qexp').value;
     if(lotCode||expires){try{await lotInsert(id,biz,lotCode,expires,Math.max(0,stock||0))}catch(le){warn+=' No se pudo guardar el lote: '+(le.message||'revisa la tabla product_lots')}}
-    ['qc','qn','qpr','qst','qd','qlot','qexp'].forEach(i=>qEl(i).value='');qPhoto='';qEl('qp').hidden=true;qGo(1);
+    ['qc','qn','qpr','qst','qd','qlot','qexp'].forEach(i=>qEl(i).value='');qPhoto='';qRemoteImage='';qEl('qp').hidden=true;if(qEl('qautoimg'))qEl('qautoimg').hidden=true;qGo(1);
     qMsg('Guardado: '+name+' ('+(++qCount)+' en esta sesión).'+warn,!!warn);qEl('qload').scrollTop=0;
   }catch(e){qMsg((e&&e.message)||'No se pudo guardar.',true)}
   finally{qBusy=false;const g=qEl('qg');if(g)g.disabled=false}
