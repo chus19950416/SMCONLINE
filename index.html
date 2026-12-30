@@ -49,7 +49,7 @@ aside{background:var(--card);border:1px solid var(--bd);border-radius:8px;paddin
 .wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;border-bottom:1px solid var(--bd);text-align:left;font-size:14px}
 .badge{font-size:12px;border-radius:8px;padding:2px 8px;background:var(--soft)}
 .cart2{display:grid;grid-template-columns:1fr 320px;gap:16px;align-items:start}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:9px 16px;border-radius:10px;z-index:50}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:9px 16px;border-radius:10px;z-index:9}
 a.btn{display:inline-block;text-decoration:none}
 .bk{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20}.dw{position:fixed;top:0;left:0;bottom:0;width:300px;max-width:86vw;background:var(--card);z-index:21;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 14px;overflow:auto;box-shadow:4px 0 20px rgba(0,0,0,.35)}.dopt{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:var(--soft);border:1px solid var(--bd);border-radius:10px;padding:10px;margin:6px 0;cursor:pointer}.dopt.on{border-color:var(--org)}.df{padding:4px 2px 8px}.err{color:#dc2626;font-size:13px;margin-bottom:6px}
 .qk{cursor:pointer;text-align:left;color:inherit;font:inherit}
@@ -314,7 +314,6 @@ button:active{transform:scale(.95)}
 #app .menu .tab[data-v="cxp"][data-a="atab"] i{background:#ffdfe3}#app .menu .tab[data-v="cxp"][data-a="atab"]::after{content:"Cuentas por pagar"}
 #app .menu .tab[data-v="cxc"][data-a="atab"] i{background:#d5f5e3}#app .menu .tab[data-v="cxc"][data-a="atab"]::after{content:"Cuentas pendientes"}
 #app .menu .tab[data-v="con"][data-a="atab"] i{background:#fdf0c8}#app .menu .tab[data-v="con"][data-a="atab"]::after{content:"Reportes y balances"}
-#app .menu .tab[data-v="carga"][data-a="atab"] i{background:#ffedc2}#app .menu .tab[data-v="carga"][data-a="atab"]::after{content:"Asistente paso a paso"}
 #app .menu .tab[data-v="aj"][data-a="atab"] i{background:#e7eaee}#app .menu .tab[data-v="aj"][data-a="atab"]::after{content:"Ajustes del sistema"}
 /* mismo estilo en todos los módulos (la tienda en línea no cambia) */
 .mhead{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px 12px;margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
@@ -1215,7 +1214,7 @@ async function login(){
 async function logout(){
   isCaj=false;myCaja='Principal';cajeros=null;
   const c=await ensureSb();await c.auth.signOut();
-  session=null;role='visitor';bid=null;orders=[];view='login';lerr='';fb='all';fc='all';menu=false;acc=null;binv=[];bset=null;bcust=[];
+  session=null;role='visitor';bid=null;orders=[];view='shop';menu=false;acc=null;binv=[];bset=null;bcust=[];
   try{await loadCatalog()}catch(e){}
   render();
 }
@@ -2082,7 +2081,6 @@ function renderAiStudio(currentImg){
   </div>`;
 }
 
-
 /* ---- Carga rápida: código + foto + guardar y siguiente ---- */
 let qPhoto='',qBusy=false,qCount=0,qSaved=0;
 const qEl=id=>document.getElementById(id);
@@ -2170,6 +2168,7 @@ async function qSave(){
   finally{qBusy=false;const g=qEl('qg');if(g)g.disabled=false}
 }
 
+
 window.addEventListener('unhandledrejection',e=>toast('Error: '+((e.reason&&e.reason.message)||e.reason)));
 document.addEventListener('mousemove',e=>{
   const st=e.target.closest&&e.target.closest('#pdStage');
@@ -2230,21 +2229,11 @@ if(window.matchMedia){const mq=window.matchMedia('(max-width:760px)');(mq.addEve
   }
   fnCall('status').then(r=>{needsSetup=!!r.needs_setup;render(true)});
   c.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&role!=='visitor'){role='visitor';bid=null;orders=[];view='shop';render()}});
-  /* clientes: solo se actualiza al volver a la página (máx. cada 10 min).
-     Negocio/admin: pedidos cada 30 s y catálogo cada 5 min. */
-  let lastCat=Date.now();
-  const busy=()=>qEl('qload')||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'');
-  const refresh=async age=>{
-    if(document.hidden||busy())return;
-    try{
-      let changed=false;
-      if(Date.now()-lastCat>age){await loadCatalog();lastCat=Date.now();changed=true}
-      if(role!=='visitor'){const before=JSON.stringify(orders);await loadOrders();changed=changed||before!==JSON.stringify(orders)}
-      if(changed)render(true);
-    }catch(e){}
-  };
-  setInterval(()=>{if(role!=='visitor')refresh(300000)},30000);
-  document.addEventListener('visibilitychange',()=>refresh(600000));
+  setInterval(async()=>{
+    const ae=document.activeElement;
+    if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return;
+    try{await loadCatalog();await loadOrders();render(true)}catch(e){}
+  },30000);
 })();
 </script>
 </body>
