@@ -2177,23 +2177,44 @@ async function qLookupBarcode(){
   const seq=++qLookupSeq;
   qLookupBusy=true;qMsg('Buscando producto por código de barras en Internet…');
   try{
-    const url='https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields=code,product_name,product_name_es,brands,quantity,image_front_url,image_url';
-    const res=await fetch(url,{headers:{'Accept':'application/json'}});
-    if(!res.ok)throw new Error('HTTP '+res.status);
-    const data=await res.json();
+    /* Usar el mismo proxy seguro de Supabase que ya utiliza el módulo Productos.
+       Evita que el navegador bloquee la consulta directa por CORS o red. */
+    const c=await ensureSb();
+    const {data:authData,error:authError}=await c.auth.getSession();
+    if(authError)throw authError;
+    if(!authData||!authData.session)throw new Error('Inicia sesión para buscar productos en Internet.');
+    const res=await fetch(BC_FN,{
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        apikey:SUPABASE_KEY,
+        Authorization:'Bearer '+authData.session.access_token
+      },
+      body:JSON.stringify({code})
+    });
+    let data={};
+    try{data=await res.json()}catch(e){}
+    if(!res.ok)throw new Error(data.error||('Error del servicio de búsqueda (HTTP '+res.status+').'));
     if(seq!==qLookupSeq)return false;
-    const p=data&&data.product;
-    if(data.status!==1||!p){qMsg('No encontré ese código en la base de productos. Puedes continuar y completar los datos manualmente.',true);return false}
-    const name=(p.product_name_es||p.product_name||'').trim();
-    const brand=(p.brands||'').split(',')[0].trim();
-    const fullName=name?(brand&&!name.toLowerCase().includes(brand.toLowerCase())?brand+' '+name:name):brand;
+    if(!data||!data.found){
+      qMsg('No encontré ese código en la base de productos. Puedes continuar y completar los datos manualmente.',true);
+      return false;
+    }
+    const fullName=String(data.name||'').trim();
     if(fullName&&!qEl('qn').value.trim())qEl('qn').value=fullName;
-    const photo=p.image_front_url||p.image_url||'';
-    if(photo){qRemoteImage=photo;qPhoto='';qEl('qp').src=photo;qEl('qp').hidden=false;if(qEl('qautoimg')){qEl('qautoimg').src=photo;qEl('qautoimg').hidden=false}}
+    const photo=String(data.image||'').trim();
+    if(photo){
+      qRemoteImage=photo;qPhoto='';
+      qEl('qp').src=photo;qEl('qp').hidden=false;
+      if(qEl('qautoimg')){qEl('qautoimg').src=photo;qEl('qautoimg').hidden=false}
+    }
+    if(data.credit&&qEl('qd')&&!qEl('qd').value.trim())qEl('qd').value=String(data.credit);
     qMsg('Producto encontrado'+(fullName?': '+fullName:'')+(photo?' · imagen encontrada':' · sin imagen disponible')+'. Revisa los datos antes de guardar.');
     return true;
-  }catch(err){if(seq===qLookupSeq)qMsg('No se pudo consultar Internet. Revisa la conexión; puedes continuar manualmente.',true);return false}
-  finally{if(seq===qLookupSeq)qLookupBusy=false}
+  }catch(err){
+    if(seq===qLookupSeq)qMsg('No se pudo consultar Internet: '+((err&&err.message)||'error de conexión')+'. Puedes continuar manualmente.',true);
+    return false;
+  }finally{if(seq===qLookupSeq)qLookupBusy=false}
 }
 /* cuadro blanco de 700 px sin cortar el producto */
 function qSquare(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();
