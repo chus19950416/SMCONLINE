@@ -127,7 +127,7 @@ input[type=file]{min-width:0;max-width:100%}
 .lnkp{background:none;border:0;color:var(--ac);text-decoration:underline;cursor:pointer;padding:0;font:inherit;text-align:left}
 #qbtn{position:fixed;right:14px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:15;box-shadow:0 3px 12px rgba(0,0,0,.3)}
 #qload{position:fixed;inset:0;z-index:25;overflow:auto;background:var(--bg);padding:calc(14px + env(safe-area-inset-top,0px)) 14px 40px}
-#qload>*{max-width:480px;margin-left:auto;margin-right:auto}#qp{display:block;width:220px;margin:8px auto;border-radius:8px}#qp[hidden]{display:none}
+#qload{display:flex;flex-direction:column;align-items:center;gap:6px}#qload>*{width:100%;max-width:480px;flex-shrink:0;box-sizing:border-box}#qload>label{margin:6px 0 0}#qp{display:block;width:220px;margin:8px auto;border-radius:8px}#qp[hidden]{display:none}#qload [hidden]{display:none!important}#qload .qst input,#qload .qst select,#qload .qst textarea{width:100%;box-sizing:border-box;margin-bottom:8px}
 .isw{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center}
 .isbk{position:absolute;inset:0;background:rgba(0,0,0,.55)}
 .isb{position:relative;background:var(--card);width:min(760px,100%);max-height:90vh;overflow:auto;border-radius:14px 14px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px))}
@@ -314,6 +314,7 @@ button:active{transform:scale(.95)}
 #app .menu .tab[data-v="cxp"][data-a="atab"] i{background:#ffdfe3}#app .menu .tab[data-v="cxp"][data-a="atab"]::after{content:"Cuentas por pagar"}
 #app .menu .tab[data-v="cxc"][data-a="atab"] i{background:#d5f5e3}#app .menu .tab[data-v="cxc"][data-a="atab"]::after{content:"Cuentas pendientes"}
 #app .menu .tab[data-v="con"][data-a="atab"] i{background:#fdf0c8}#app .menu .tab[data-v="con"][data-a="atab"]::after{content:"Reportes y balances"}
+#app .menu .tab[data-v="carga"][data-a="atab"] i{background:#ffedc2}#app .menu .tab[data-v="carga"][data-a="atab"]::after{content:"Asistente paso a paso"}
 #app .menu .tab[data-v="aj"][data-a="atab"] i{background:#e7eaee}#app .menu .tab[data-v="aj"][data-a="atab"]::after{content:"Ajustes del sistema"}
 /* mismo estilo en todos los módulos (la tienda en línea no cambia) */
 .mhead{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px 12px;margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
@@ -609,7 +610,7 @@ function pageTables(){
   });
 }
 /* encabezado de cada módulo, con el mismo estilo del menú */
-const MODS={res:['#fdf0c8','Apertura y cierre'],prod:['#dbe7ff','Catálogo y precios'],inv:['#e6e0fd','Stock y almacén'],cat:['#ffe6d5','Organizar catálogo'],ped:['#cff5ee','Órdenes y estados'],com:['#eadffd','Abastecimiento'],cxp:['#ffdfe3','Cuentas por pagar'],cxc:['#d5f5e3','Cuentas pendientes'],con:['#fdf0c8','Reportes y balances'],aj:['#e7eaee','Ajustes del sistema'],biz:['#dbe7ff','Tiendas registradas']};
+const MODS={carga:['#ffedc2','Asistente de productos'],res:['#fdf0c8','Apertura y cierre'],prod:['#dbe7ff','Catálogo y precios'],inv:['#e6e0fd','Stock y almacén'],cat:['#ffe6d5','Organizar catálogo'],ped:['#cff5ee','Órdenes y estados'],com:['#eadffd','Abastecimiento'],cxp:['#ffdfe3','Cuentas por pagar'],cxc:['#d5f5e3','Cuentas pendientes'],con:['#fdf0c8','Reportes y balances'],aj:['#e7eaee','Ajustes del sistema'],biz:['#dbe7ff','Tiendas registradas']};
 function modHead(k,l){const d=MODS[k]||['#dbe7ff',''],i=l.indexOf(' ');
   return `<div class="mhead"><button type="button" class="btn sec sm" data-a="atab" data-v="menu">← Menú</button><i style="background:${d[0]}">${l.slice(0,i)}</i><div><h3>${esc(l.slice(i+1))}</h3><small>${d[1]}</small></div></div>`}
 /* asistente de venta: busca y agrega a la factura */
@@ -1470,7 +1471,7 @@ function itemRow(o,i){
   return `<div class="row" style="justify-content:flex-start;gap:8px;margin:5px 0;flex-wrap:nowrap">${th}<span style="min-width:0">${esc(i.n)} × ${nm}<br><span class="mu">${m(i.price)} c/u</span></span></div>`;
 }
 function adminV(){
-  const sc=role==='biz'?bid:null;const T=sc?[['res','💰 Caja'],['fac','🧾 Vender'],['prod','📦 Productos'],['inv','🗃️ Inventario'],['cat','🏷️ Categorías'],['ped','🛒 Pedidos'],['com','📥 Compras'],['cxp','🔴 Por pagar'],['cxc','🟢 Por cobrar'],['con','📒 Contabilidad'],['aj','⚙️ Configuración']]:[['res','📊 Resumen'],['biz','🏪 Negocios'],['usr','👥 Usuarios'],['prod','📦 Productos'],['cat','🏷️ Categorías'],['ped','🧾 Pedidos'],['aj','⚙️ Configuración']];const OR=orders.filter(o=>!sc||o.biz===sc),SB=S.biz.filter(b=>!sc||b.id===sc),SP=S.prods.filter(p=>!sc||p.biz===sc);
+  const sc=role==='biz'?bid:null;const T=sc?[['res','💰 Caja'],['fac','🧾 Vender'],['prod','📦 Productos'],['carga','⚡ Carga rápida'],['inv','🗃️ Inventario'],['cat','🏷️ Categorías'],['ped','🛒 Pedidos'],['com','📥 Compras'],['cxp','🔴 Por pagar'],['cxc','🟢 Por cobrar'],['con','📒 Contabilidad'],['aj','⚙️ Configuración']]:[['res','📊 Resumen'],['biz','🏪 Negocios'],['usr','👥 Usuarios'],['prod','📦 Productos'],['carga','⚡ Carga rápida'],['cat','🏷️ Categorías'],['ped','🧾 Pedidos'],['aj','⚙️ Configuración']];const OR=orders.filter(o=>!sc||o.biz===sc),SB=S.biz.filter(b=>!sc||b.id===sc),SP=S.prods.filter(p=>!sc||p.biz===sc);
   let h=(sc?'<h3 style="margin:0 0 8px">🏪 Panel de '+esc((S.biz.find(b=>b.id===sc)||{}).name)+'</h3>':'<h3 style="margin:0 0 8px">⚙️ Módulo de administrador</h3>')+(atab!=='menu'?modHead(atab,(T.find(x=>x[0]===atab)||[])[1]||''):(sc?(()=>{const hoy=new Date().toDateString(),tot=binv.filter(i=>i.status!=='anulada'&&new Date(i.issued_at).toDateString()===hoy).reduce((a,i)=>a+Number(i.total),0),ab=cajas.some(x=>!x.closed_at);
     return `<p class="psub">Resumen del día • Sesión activa • Acceso rápido a módulos</p><div class="pchips"><span class="${ab?'ok':''}">${ab?'✅ Caja abierta':'🔒 Caja cerrada'}</span><span>🛒 Ventas hoy: ${m(tot)}</span></div>`})():'')+'<div class="menu">'+T.map(([k,l])=>`<button type="button" class="tab ${atab===k?'on':''}" data-a="atab" data-v="${k}"><i>${l.split(' ')[0]}</i>${l.slice(l.indexOf(' ')+1)}</button>`).join('')+(sc?'<button type="button" class="tab" data-a="fb" data-v="'+esc(sc)+'"><i>🏬</i>Mi tienda</button>':'')+'</div>');
   if(sc&&atab==='fac'){const z=S.biz.find(b=>b.id===sc)||{};
@@ -2088,31 +2089,40 @@ const qEl=id=>document.getElementById(id);
 const qBiz=()=>role==='biz'?bid:(qEl('qbiz')||{}).value;
 const qDup=c=>S.prods.find(p=>p.biz===qBiz()&&codes(c).some(x=>hasCode(p,x)));
 function qMsg(t,bad){const m=qEl('qmsg');if(m){m.textContent=t;m.className=bad?'err':'okt'}}
-function qButton(){
-  let b=qEl('qbtn');const show=(role==='biz'||role==='admin')&&view!=='shop'&&!qEl('qload');
-  if(!show){if(b)b.remove();return}
-  if(!b){b=document.createElement('button');b.id='qbtn';b.type='button';b.className='btn org';b.textContent='📷 Carga rápida';b.onclick=qOpen;document.body.appendChild(b)}
+document.addEventListener('click',e=>{if(e.target.closest('[data-a="atab"][data-v="carga"]')){e.preventDefault();e.stopPropagation();qOpen()}},true);
+let qStep=1;
+const QT=['Escanea el código','Toma la foto','¿Qué es y cuánto cuesta?','Revisa y guarda'];
+function qGo(n){
+  qStep=n;document.querySelectorAll('#qload .qst').forEach(d=>d.hidden=+d.dataset.s!==n);
+  qEl('qh').textContent='Paso '+n+' de 4: '+QT[n-1];
+  qEl('qbk').hidden=n===1;qEl('qnx').hidden=n===4;qEl('qg').hidden=n!==4;
+  if(n===4)qEl('qsum').textContent=qEl('qn').value+' · '+(S.set.cur||'L')+' '+qEl('qpr').value+(qPhoto?' · con foto':' · SIN FOTO')+(qEl('qc').value?' · código '+qEl('qc').value:' · sin código');
+  qEl('qload').scrollTop=0;
+}
+function qNext(){
+  if(qStep===1&&qDup(qEl('qc').value)){qCheck();return}
+  if(qStep===3&&(!qEl('qn').value.trim()||!(parseFloat(qEl('qpr').value)>0))){qMsg('Falta el nombre o el precio.',true);return}
+  qMsg('');qGo(qStep+1);
 }
 function qOpen(){
   if(!S.biz.length){toast('Primero crea un negocio');return}
   const w=document.createElement('div');w.id='qload';
-  w.innerHTML=`<div class="row"><b>Carga rápida</b><button type="button" class="btn sec sm" id="qx">Cerrar</button></div>
-  ${role==='admin'?`<label>Negocio</label><select id="qbiz">${S.biz.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select>`:''}
-  <label>Código de barras</label><div class="row" style="flex-wrap:nowrap"><input id="qc" inputmode="numeric"><button type="button" class="btn sec" id="qs">Escanear</button></div>
-  <label class="btn sec" style="display:block;text-align:center">Tomar foto<input type="file" id="qf" accept="image/*" capture="environment" hidden></label>
-  <img id="qp" alt="Vista previa de la foto" hidden>
-  <label>Nombre</label><input id="qn">
-  <label>Precio de venta (${esc(S.set.cur||'L')})</label><input id="qpr" type="number" min="0" step="0.01" inputmode="decimal">
-  <label>Categoría</label><input id="qcat" list="qcats" placeholder="General"><datalist id="qcats">${allCats().map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
-  <label>Descripción (opcional)</label><textarea id="qd" rows="2"></textarea>
+  w.innerHTML=`<div class="row"><b>⚡ Carga rápida</b><button type="button" class="btn sec sm" id="qx">Cerrar</button></div>
+  <h3 id="qh"></h3>
+  <div class="qst" data-s="1">${role==='admin'?`<label>Negocio</label><select id="qbiz">${S.biz.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select>`:''}
+    <button type="button" class="btn org" id="qs" style="width:100%">📷 Escanear</button><label>O escribe el código (déjalo vacío si no tiene)</label><input id="qc" inputmode="numeric"></div>
+  <div class="qst" data-s="2"><label class="btn org" style="display:block;text-align:center">📸 Tomar foto<input type="file" id="qf" accept="image/*" capture="environment" hidden></label><img id="qp" alt="Vista previa de la foto" hidden></div>
+  <div class="qst" data-s="3"><label>Nombre</label><input id="qn"><label>Precio de venta (${esc(S.set.cur||'L')})</label><input id="qpr" type="number" min="0" step="0.01" inputmode="decimal"></div>
+  <div class="qst" data-s="4"><p id="qsum"></p><label>Categoría</label><input id="qcat" list="qcats" placeholder="General"><datalist id="qcats">${allCats().map(c=>`<option value="${esc(c)}">`).join('')}</datalist><label>Descripción (opcional)</label><textarea id="qd" rows="2"></textarea></div>
   <div id="qmsg" role="status"></div>
-  <button type="button" class="btn org" id="qg" style="width:100%">Guardar y siguiente</button>`;
-  document.body.appendChild(w);qPhoto='';qCount=0;qButton();
+  <div class="row" style="flex-wrap:nowrap"><button type="button" class="btn sec" id="qbk">← Atrás</button><button type="button" class="btn" id="qnx" style="flex:1">Siguiente →</button><button type="button" class="btn org" id="qg" style="flex:1">Guardar y siguiente</button></div>`;
+  document.body.appendChild(w);qPhoto='';qCount=0;qGo(1);
+  qEl('qbk').onclick=()=>{qMsg('');qGo(qStep-1)};qEl('qnx').onclick=qNext;
   qEl('qx').onclick=()=>{w.remove();closeScan();render()};
-  qEl('qs').onclick=()=>startScan(c=>{closeScan();qEl('qc').value=c;qCheck()},'Escanear producto');
+  qEl('qs').onclick=()=>startScan(c=>{closeScan();qEl('qc').value=c;qCheck();if(!qDup(c))qGo(2)},'Escanear producto');
   qEl('qc').onchange=qCheck;
   qEl('qf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-    try{qPhoto=await qSquare(f);qEl('qp').src=qPhoto;qEl('qp').hidden=false}catch(x){qMsg('No se pudo leer la foto. Tómala otra vez.',true)}};
+    try{qPhoto=await qSquare(f);qEl('qp').src=qPhoto;qEl('qp').hidden=false;qMsg('')}catch(x){qMsg('No se pudo leer la foto. Tómala otra vez.',true)}};
   qEl('qg').onclick=qSave;
 }
 function qCheck(){const d=qDup(qEl('qc').value);qMsg(d?'Ese código ya está en “'+d.name+'”':'',!!d)}
@@ -2137,12 +2147,11 @@ async function qSave(){
     S.prods.push({id,biz,name,price,cat,desc:qEl('qd').value.trim(),imgs,img:imgs[0],barcode:bc,visible:true,tax:'G',kind:'producto',track:false,minst:0,cost:0});
     await save();
     if(sbStatus!=='online')throw new Error('No se guardó. Revisa la conexión e intenta otra vez.');
-    ['qc','qn','qpr','qd'].forEach(i=>qEl(i).value='');qPhoto='';qEl('qp').hidden=true;
+    ['qc','qn','qpr','qd'].forEach(i=>qEl(i).value='');qPhoto='';qEl('qp').hidden=true;qGo(1);
     qMsg('Guardado: '+name+' ('+(++qCount)+' en esta sesión)');qEl('qload').scrollTop=0;
   }catch(e){qMsg((e&&e.message)||'No se pudo guardar.',true)}
   finally{qBusy=false;const g=qEl('qg');if(g)g.disabled=false}
 }
-setInterval(qButton,800);
 
 window.addEventListener('unhandledrejection',e=>toast('Error: '+((e.reason&&e.reason.message)||e.reason)));
 document.addEventListener('mousemove',e=>{
