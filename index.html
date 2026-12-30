@@ -671,6 +671,7 @@ function closeW(id){const w=document.getElementById(id);if(w)w.remove()}
 function openW(id,html){let w=document.getElementById(id);if(!w){w=document.createElement('div');w.id=id;document.body.appendChild(w)}w.innerHTML=html}
 const stkBadge=p=>p.track?` <span class="badge"${(lowStock(p)||Number(p.stock)<=0)?' style="background:#fde2e2;color:#b91c1c"':''}>stock ${Number(p.stock)}</span>`:'';
 function addLine(p){
+  if(!(Number(p.price)>0))toast('“'+p.name+'” no tiene precio: escríbalo en la factura');
   const ex=bill.lines.find(l=>l.pid===p.id),q=(ex?Number(ex.qty)||0:0)+1;
   if(p.track&&q>Number(p.stock)){toast('Solo hay '+Number(p.stock)+' de “'+p.name+'” en inventario');return false}
   if(ex)ex.qty=q;else bill.lines.push({pid:p.id,desc:p.name,qty:1,price:Number(p.price)||0,tax:p.tax==='E'?'E':'G',disc:0});
@@ -1380,7 +1381,7 @@ async function importCSV(f){
   toast(add+' nuevos, '+upd+' actualizados'+(skip?', '+skip+' omitidos':''));
   await save();
 }
-function pr(n){const[c,d]=Number(n||0).toFixed(2).split('.');const cf=Number(c).toLocaleString('en-US');return `<span class="pr"><small>${esc(S.set.cur||'L')}</small>${cf}<small>${d}</small></span>`}
+function pr(n){if(!(Number(n)>0))return '<div class="mu" style="font-weight:700">Precio no disponible, consultar</div>';const[c,d]=Number(n||0).toFixed(2).split('.');const cf=Number(c).toLocaleString('en-US');return `<span class="pr"><small>${esc(S.set.cur||'L')}</small>${cf}<small>${d}</small></span>`}
 const isMob=()=>!!(window.matchMedia&&window.matchMedia('(max-width:760px)').matches);
 let railMode=true,catOpen=false,pfrom=null;
 const clickedSet=new Set();
@@ -1389,7 +1390,7 @@ function trackClick(pid){
   ensureSb().then(c=>c&&c.rpc('track_click',{pid})).catch(()=>{});
 }
 function fixCatbar(){const st=document.querySelector('.cb-strip'),on=st&&st.querySelector('.tab.on');if(st&&on&&!catOpen)st.scrollLeft=Math.max(0,on.offsetLeft-12)}
-function pcard(p){const b=S.biz.find(x=>x.id===p.biz)||{id:'',name:'Negocio local'};return `<div class="card pc"><div class="pc-open" data-a="openp" data-v="${p.id}"><div class="pe ${imgSrc(p)?'has':''}">${thumb(p)}</div><div class="pn">${esc(p.name)}</div></div><div class="mu"><span class="badge">${esc(p.cat||'General')}</span> · <button type="button" class="sl" style="display:inline;width:auto;padding:0;color:var(--ac)" data-a="fb" data-v="${b.id}">${esc(b.name)}</button></div>${pr(p.price)}<div class="mu">${esc(p.desc)}</div>${soldOut(p)?'<div class="mu">Agotado por ahora</div><button class="btn sec" disabled>No disponible</button>':'<div class="okt">✔ Entrega local</div><button class="btn" data-a="add" data-v="'+p.id+'">Agregar al carrito</button>'}</div>`}
+function pcard(p){const b=S.biz.find(x=>x.id===p.biz)||{id:'',name:'Negocio local'};return `<div class="card pc"><div class="pc-open" data-a="openp" data-v="${p.id}"><div class="pe ${imgSrc(p)?'has':''}">${thumb(p)}</div><div class="pn">${esc(p.name)}</div></div><div class="mu"><span class="badge">${esc(p.cat||'General')}</span> · <button type="button" class="sl" style="display:inline;width:auto;padding:0;color:var(--ac)" data-a="fb" data-v="${b.id}">${esc(b.name)}</button></div>${pr(p.price)}<div class="mu">${esc(p.desc)}</div>${soldOut(p)?'<div class="mu">Agotado por ahora</div><button class="btn sec" disabled>No disponible</button>':'<div class="okt">✔ Entrega local</div><button class="btn" data-a="add" data-v="'+p.id+'">'+(Number(p.price)>0?'Agregar al carrito':'Consultar precio')+'</button>'}</div>`}
 function railsHtml(ps){
   const cats=[...(S.cats||['General'])];
   const groups=cats.map(c=>[c,ps.filter(p=>(p.cat||'General')===c)]);
@@ -1458,8 +1459,8 @@ function prodV(){
             <select id="pdQty" data-a="pdqty">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<option value="${n}" ${pqty===n?'selected':''}>${n}</option>`).join('')}</select>
           </div>
           <div class="row" style="justify-content:flex-start">
-            <button type="button" class="btn" data-a="addqty" data-v="${esc(p.id)}">Agregar al carrito</button>
-            <button type="button" class="btn org" data-a="buynow" data-v="${esc(p.id)}">Comprar ahora</button>
+            <button type="button" class="btn" data-a="addqty" data-v="${esc(p.id)}">${Number(p.price)>0?'Agregar al carrito':'Consultar precio'}</button>
+            <button type="button" class="btn org" data-a="buynow" data-v="${esc(p.id)}">${Number(p.price)>0?'Comprar ahora':'Preguntar por WhatsApp'}</button>
           </div>
         `}
       </div>
@@ -1689,11 +1690,12 @@ document.addEventListener('click',async e=>{
   else if(a==='togglelbzoom'){e.stopPropagation();pzoom=!pzoom}
   else if(a==='addqty'||a==='buynow'){
     const p=S.prods.find(x=>x.id===v);if(!p)return;
+    if(!(Number(p.price)>0)){const b=S.biz.find(x=>x.id===p.biz),tel=String((b&&b.phone)||'').replace(/\D/g,'');window.open('https://wa.me/'+tel+'?text='+encodeURIComponent('Hola, ¿qué precio tiene '+p.name+'?'),'_blank','noopener');return}
     if(cart.biz&&cart.biz!==p.biz&&Object.keys(cart.items).length){toast('Tu carrito es de otro negocio. Vacíalo primero.');return}
     if(soldOut(p)){toast('Producto agotado');return}if(p.track&&(cart.items[v]||0)+(pqty||1)>Number(p.stock)){toast('Solo quedan '+Number(p.stock));return}cart.biz=p.biz;cart.items[v]=(cart.items[v]||0)+(pqty||1);
     if(a==='buynow'){view='cart';done=null;}else{toast('Agregado ('+(pqty||1)+') ✓');}
   }
-  else if(a==='add'){const p=S.prods.find(x=>x.id===v);if(!p)return;trackClick(v);
+  else if(a==='add'){const p=S.prods.find(x=>x.id===v);if(!p)return;if(!(Number(p.price)>0)){const b=S.biz.find(x=>x.id===p.biz),tel=String((b&&b.phone)||'').replace(/\D/g,'');window.open('https://wa.me/'+tel+'?text='+encodeURIComponent('Hola, ¿qué precio tiene '+p.name+'?'),'_blank','noopener');return}trackClick(v);
     if(cart.biz&&cart.biz!==p.biz&&Object.keys(cart.items).length){toast('Tu carrito es de otro negocio. Vacíalo primero.');return}
     if(soldOut(p)){toast('Producto agotado');return}if(p.track&&(cart.items[v]||0)+1>Number(p.stock)){toast('Solo quedan '+Number(p.stock));return}cart.biz=p.biz;cart.items[v]=(cart.items[v]||0)+1;toast('Agregado ✓')}
   else if(a==='dec'){cart.items[v]--;if(cart.items[v]<=0)delete cart.items[v];if(!Object.keys(cart.items).length)cart.biz=null}
@@ -1727,7 +1729,7 @@ document.addEventListener('click',async e=>{
   else if(a==='catdel'){const bz=curBz();if(!bz)return;const L=catsOf(bz.id),i=+v,c=L[i];if(!c||c.toLowerCase()==='general')return;const n=S.prods.filter(p=>p.biz===bz.id&&(p.cat||'General').toLowerCase()===c.toLowerCase()).length;if(!confirm('¿Borrar la categoría "'+c+'" de '+bz.name+'?'+(n?' Sus '+n+' producto(s) pasarán a "General".':'')))return;S.prods.forEach(p=>{if(p.biz===bz.id&&(p.cat||'General').toLowerCase()===c.toLowerCase())p.cat='General'});L.splice(i,1);bz.cats=L;if(String(fc).toLowerCase()===c.toLowerCase())fc='all';toast('Categoría borrada');return save()}
   else if(a==='addcat'){const nc=(prompt('Nombre de la nueva categoría para esta tienda:')||'').trim();if(!nc)return;const bz=S.biz.find(x=>x.id===(role==='biz'?bid:val('pb')));if(!bz){toast('Primero elige un negocio');return}const L=catsOf(bz.id);if(!L.some(c=>c.toLowerCase()===nc.toLowerCase())){L.push(nc);bz.cats=L;await save(true)}const sel=$('#pcat');if(sel)sel.innerHTML=catOpts(bz.id,nc);toast('Categoría agregada ✓');return}
   else if(a==='sprod'){{const zb=role==='biz'?bid:val('pb'),cs=codes(val('pbc'));const d=S.prods.find(p=>p.biz===zb&&p.id!==(ed&&ed.id)&&cs.some(c=>hasCode(p,c)));if(d){toast('Ese código ya está en “'+d.name+'”');return}}const chosenCat=val('pcat')||'General';{const bzS=S.biz.find(x=>x.id===(role==='biz'?bid:val('pb')));if(bzS){const L=catsOf(bzS.id);if(!L.some(c=>c.toLowerCase()===chosenCat.toLowerCase())){L.push(chosenCat);bzS.cats=L}}}const o={id:v||uid(),biz:role==='biz'?bid:val('pb'),name:val('pn').trim(),price:parseFloat(val('pp'))||0,cat:chosenCat,desc:val('pd').trim(),visible:!($('#pvis')&&!$('#pvis').checked),tax:val('ptx')==='E'?'E':'G',barcode:codes(val('pbc')).join(','),kind:val('pk')==='servicio'?'servicio':'producto',track:!!($('#ptrk')&&$('#ptrk').checked)&&val('pk')!=='servicio',minst:parseFloat(val('pmin'))||0,cost:parseFloat(val('pcost'))||0};const initStock=parseFloat(val('pst'))||0;
-    if(!o.name||o.price<=0){toast('Falta nombre o precio');return}
+    if(!o.name||o.price<0){toast('Falta el nombre');return}
     const i=S.prods.findIndex(p=>p.id===o.id);if(i>=0){o.off=S.prods[i].off;o.stock=S.prods[i].stock}
     const oldUrls=i>=0?imgList(S.prods[i]):[];
     try{toast(pimgs.some(x=>x.isNew)||aiDraft.enhanced?'Subiendo imágenes…':'Guardando…');o.imgs=await uploadImgs(o.biz,o.id)}catch(err){toast(err.message||'No se pudo subir la imagen');return}
@@ -2156,7 +2158,7 @@ function qOpen(){
   <div class="qst" data-s="1">${role==='admin'?`<label>Negocio</label><select id="qbiz">${S.biz.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select>`:''}
     <button type="button" class="btn org" id="qs" style="width:100%">📷 Escanear</button><label>O escribe el código (déjalo vacío si no tiene)</label><input id="qc" inputmode="numeric"></div>
   <div class="qst" data-s="2"><button type="button" class="btn org" id="qcam" style="width:100%">📸 Abrir cámara</button><video id="qv" playsinline muted hidden></video><button type="button" class="btn" id="qshot" style="width:100%" hidden>⭕ Capturar</button><label class="btn sec" style="display:block;text-align:center">Elegir un archivo<input type="file" id="qf" accept="image/*" hidden></label><img id="qp" alt="Vista previa de la foto" hidden></div>
-  <div class="qst" data-s="3"><img id="qautoimg" alt="Imagen encontrada en Internet" hidden style="display:block;max-width:180px;max-height:180px;object-fit:contain;margin:8px auto;border-radius:10px"><label>Nombre</label><input id="qn"><label>Precio de venta (${esc(S.set.cur||'L')})</label><input id="qpr" type="number" min="0" step="0.01" inputmode="decimal"><label>Existencia (opcional)</label><input id="qst" type="number" min="0" step="1" inputmode="numeric" placeholder="Unidades que hay"></div>
+  <div class="qst" data-s="3"><img id="qautoimg" alt="Imagen encontrada en Internet" hidden style="display:block;max-width:180px;max-height:180px;object-fit:contain;margin:8px auto;border-radius:10px"><label>Nombre</label><input id="qn"><label>Precio de venta (${esc(S.set.cur||'L')}) · puede dejarlo vacío</label><input id="qpr" type="number" min="0" step="0.01" inputmode="decimal"><label>Existencia (opcional)</label><input id="qst" type="number" min="0" step="1" inputmode="numeric" placeholder="Unidades que hay"></div>
   <div class="qst" data-s="4"><p id="qsum"></p><label>Categoría</label><input id="qcat" list="qcats" placeholder="General"><datalist id="qcats">${allCats().map(c=>`<option value="${esc(c)}">`).join('')}</datalist><label>Código de lote (opcional)</label><input id="qlot" placeholder="Ej. LOTE-001"><label>Fecha de vencimiento (opcional)</label><input id="qexp" type="date"><small class="mu">Si ingresas lote o vencimiento, se registrará el lote con la existencia inicial.</small><label>Descripción (opcional)</label><textarea id="qd" rows="2"></textarea></div>
   <div id="qmsg" role="status"></div>
   <div class="row" style="flex-wrap:nowrap"><button type="button" class="btn sec" id="qbk">← Atrás</button><button type="button" class="btn" id="qnx" style="flex:1">Siguiente →</button><button type="button" class="btn org" id="qg" style="flex:1">Guardar y siguiente</button></div>`;
@@ -2245,8 +2247,8 @@ function qSquare(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),
   i.onerror=()=>{URL.revokeObjectURL(u);no()};i.src=u})}
 async function qSave(){
   if(qBusy)return;
-  const biz=qBiz(),name=qEl('qn').value.trim(),price=parseFloat(qEl('qpr').value),cat=qEl('qcat').value.trim()||'General',bc=codes(qEl('qc').value).join(',');
-  if(!name||!(price>0)){qMsg('Falta el nombre o el precio.',true);return}
+  const biz=qBiz(),name=qEl('qn').value.trim(),price=parseFloat(qEl('qpr').value)||0,cat=qEl('qcat').value.trim()||'General',bc=codes(qEl('qc').value).join(',');
+  if(!name||price<0){qMsg('Falta el nombre.',true);return}
   if(qDup(bc)){qCheck();return}
   const stock=parseFloat(qEl('qst').value);
   qBusy=true;qEl('qg').disabled=true;qMsg('Guardando…');
