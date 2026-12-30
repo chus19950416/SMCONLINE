@@ -403,6 +403,7 @@ function toast(t){const e=document.createElement('div');e.className='toast';e.te
 const FN_URL=SUPABASE_URL+'/functions/v1/smc-admin';
 const mailOf=u=>{u=String(u).trim().toLowerCase();return u.includes('@')?u:u+'@smc-online.app'};
 let SNAP=null,session=null,needsSetup=false;
+let productLots=[],inventorySettings=[],expiryDays=30,lotsLoadError='';
 const copy=x=>JSON.parse(JSON.stringify(x));
 const uniqCI=a=>{const seen=new Set(),o=[];for(const c of a){const t=String(c==null?'':c).trim(),k=t.toLowerCase();if(k&&!seen.has(k)){seen.add(k);o.push(t)}}return o};
 const catsOf=id=>{const b=S.biz.find(x=>x.id===id);return uniqCI([...((b&&b.cats)||[]),...S.prods.filter(p=>p.biz===id).map(p=>p.cat||'General')])};
@@ -986,6 +987,20 @@ async function showMoves(pid){
   w.innerHTML=`<div class="isw"><div class="isbk" data-a="mvx"></div><div class="isb"><div class="row"><b>Historial · ${esc(p?p.name:'')}</b><button type="button" class="btn sec sm" data-a="mvx">✕</button></div>${(data||[]).length?'<div class="wrap"><table><tr><th>Fecha</th><th>Movimiento</th><th>Motivo</th><th>Quedó</th></tr>'+data.map(x=>`<tr><td>${new Date(x.created_at).toLocaleString('es-HN')}</td><td>${Number(x.delta)>0?'+':''}${Number(x.delta)}</td><td>${esc(x.reason)}</td><td>${Number(x.balance)}</td></tr>`).join('')+'</table></div>':'<p class="mu">Sin movimientos todavía.</p>'}</div></div>`;
 }
 let invp=1;
+const dayMs=86400000;
+function lotDate(x){return x.expires_at?new Date(String(x.expires_at).slice(0,10)+'T00:00:00'):null}
+function lotState(x){const d=lotDate(x);if(!d)return 'sin fecha';const n=Math.ceil((d-new Date(new Date().toDateString()))/dayMs);return n<0?'vencido':n<=expiryDays?'por vencer':'vigente'}
+function lotName(pid){const p=S.prods.find(x=>String(x.id)===String(pid));return p?p.name:'Producto eliminado'}
+function lotCard(){
+  const today=new Date(new Date().toDateString()),lots=productLots.filter(x=>Number(x.remaining)>0),soon=lots.filter(x=>{const d=lotDate(x);return d&&Math.ceil((d-today)/dayMs)>=0&&Math.ceil((d-today)/dayMs)<=expiryDays}),expired=lots.filter(x=>{const d=lotDate(x);return d&&d<today});
+  const show=[...soon,...expired].sort((a,b)=>(a.expires_at||'9999').localeCompare(b.expires_at||'9999'));
+  return `<div class="card" style="margin:12px 0"><div class="row"><b>🗓️ Lotes y vencimientos</b><span class="mu">Alerta: ${expiryDays} días</span></div><div class="row" style="align-items:stretch;margin:8px 0"><div class="card stat">Por vencer<b style="color:#d97706">${soon.length}</b></div><div class="card stat">Vencidos<b style="color:#dc2626">${expired.length}</b></div><div class="card stat">Lotes activos<b>${lots.length}</b></div></div>${lotsLoadError?`<p class="err">No se pudo cargar el control de lotes. Ejecuta el archivo SQL de instalación y vuelve a sincronizar. (${esc(lotsLoadError)})</p>`:''}${show.length?`<div class="xt"><table><tr><th>Producto / lote</th><th>Vence</th><th>Disponible</th><th>Estado</th></tr>${show.map(x=>`<tr><td><b>${esc(lotName(x.product_id))}</b><br><small>${esc(x.lot_code||'Sin código')}</small></td><td>${x.expires_at?new Date(x.expires_at+'T00:00:00').toLocaleDateString('es-HN'):'—'}</td><td>${Number(x.remaining)||0}</td><td style="font-weight:700;color:${lotState(x)==='vencido'?'#dc2626':'#d97706'}">${lotState(x)==='vencido'?'VENCIDO':'POR VENCER'}</td></tr>`).join('')}</table></div>`:'<p class="mu">No hay lotes próximos a vencer ni vencidos con existencias.</p>'}<p class="mu" style="font-size:12px">La selección del lote al vender queda a criterio del vendedor; IPOS no descuenta automáticamente de un lote específico.</p></div>`;
+}
+async function lotInsert(productId,biz,code,expires,qty){
+  const c=await ensureSb(),n=Number(qty)||0;
+  const row={id:uid(),biz:String(biz),product_id:String(productId),lot_code:String(code||'').trim()||null,received_at:new Date().toISOString().slice(0,10),expires_at:expires||null,quantity:n,remaining:n};
+  const {error}=await c.from('product_lots').insert(row);if(error)throw error;productLots.push(row);return row;
+}
 function invRows(){
   const q=invq.toLowerCase();
   let ps=S.prods.filter(p=>p.biz===bid&&(!q||p.name.toLowerCase().includes(q)||(p.barcode||'').includes(q)));
@@ -997,11 +1012,11 @@ function invRows(){
   const b=(a,id,t,l,c)=>`<button type="button" class="btn ${c||'sec'} sm" data-a="${a}" data-v="${esc(id)}" title="${l}" aria-label="${l}">${t}</button>`;
   return (role==='biz'?'<div class="row" style="justify-content:flex-start;margin-bottom:8px"><button type="button" class="btn sm" data-a="genall">✨ Generar códigos faltantes</button><button type="button" class="btn sec sm" data-a="lbl" data-v="">🏷️ Todas las etiquetas</button></div>':'')+'<div class="xls"><table><thead><tr><th>#</th><th>Producto</th><th>Código</th><th>Existencia</th><th>Mínimo</th><th>Costo</th><th>Valor</th><th>Acciones</th></tr></thead><tbody>'+ps.map((p,n)=>{
     const q=Number(p.stock),t=p.track;
-    return `<tr><td>${base+n+1}</td><td class="nom">${mini(p)}${esc(p.name)}</td><td>${esc(p.barcode||'')}</td><td class="num" style="font-weight:700;${t&&q<=0?'color:#dc2626':t&&lowStock(p)?'color:#d97706':''}">${t?q:'—'}</td><td class="num">${t?Number(p.minst||0):'—'}</td><td class="num">${p.cost?m(p.cost):''}</td><td class="num">${t&&p.cost?m(q*Number(p.cost)):''}</td><td class="acc">${t?b('stin',p.id,'＋','Entrada','org')+b('stout',p.id,'−','Salida')+b('stset',p.id,'Fijar','Fijar existencia')+b('sthist',p.id,'📋','Historial'):b('sttrk',p.id,'Controlar','Controlar existencias')}${codes(p.barcode).length?b('lbl',p.id,'🏷️','Etiqueta con código de barras'):''}${b('invdel',p.id,'🗑️','Eliminar producto','red')}</td></tr>`}).join('')+'</tbody></table></div>'+pager('ipg',invp,total);
+    return `<tr><td>${base+n+1}</td><td class="nom">${mini(p)}${esc(p.name)}</td><td>${esc(p.barcode||'')}</td><td class="num" style="font-weight:700;${t&&q<=0?'color:#dc2626':t&&lowStock(p)?'color:#d97706':''}">${t?q:'—'}</td><td class="num">${t?Number(p.minst||0):'—'}</td><td class="num">${p.cost?m(p.cost):''}</td><td class="num">${t&&p.cost?m(q*Number(p.cost)):''}</td><td class="acc">${t?b('stin',p.id,'＋','Entrada','org')+b('stout',p.id,'−','Salida')+b('stset',p.id,'Fijar','Fijar existencia')+b('sthist',p.id,'📋','Historial'):b('sttrk',p.id,'Controlar','Controlar existencias')}${b('lotadd',p.id,'＋ Lote','Agregar lote','org')}${codes(p.barcode).length?b('lbl',p.id,'🏷️','Etiqueta con código de barras'):''}${b('invdel',p.id,'🗑️','Eliminar producto','red')}</td></tr>`}).join('')+'</tbody></table></div>'+pager('ipg',invp,total);
 }
 function invV(){
   const mine=S.prods.filter(p=>p.biz===bid&&p.track),low=mine.filter(lowStock).length,out=mine.filter(p=>Number(p.stock)<=0).length,val=mine.reduce((a,p)=>a+Number(p.stock)*Number(p.cost||0),0);
-  return `<div class="row" style="align-items:stretch"><div class="card stat">Controlados<b>${mine.length}</b></div><div class="card stat">Bajo mínimo<b style="color:#d97706">${low}</b></div><div class="card stat">Sin existencias<b style="color:#dc2626">${out}</b></div><div class="card stat">Valor (a costo)<b>${m(val)}</b></div></div><div class="row" style="flex-wrap:nowrap;margin:12px 0;gap:6px"><input id="invq" placeholder="Buscar producto o código…" value="${esc(invq)}" style="margin:0;flex:1;min-width:0" autocomplete="off"><button type="button" class="btn" data-a="invscan">📷 Recibir</button></div><div class="chips">${[['all','Todos'],['trk','Controlados'],['low','Bajo mínimo'],['out','Sin existencias']].map(([k,l])=>`<button type="button" class="tab ${invf===k?'on':''}" data-a="invf" data-v="${k}">${l}</button>`).join('')}</div><div id="invrows">${invRows()}</div>`;
+  return `<div class="row" style="align-items:stretch"><div class="card stat">Controlados<b>${mine.length}</b></div><div class="card stat">Bajo mínimo<b style="color:#d97706">${low}</b></div><div class="card stat">Sin existencias<b style="color:#dc2626">${out}</b></div><div class="card stat">Valor (a costo)<b>${m(val)}</b></div></div><div class="row" style="flex-wrap:nowrap;margin:12px 0;gap:6px"><input id="invq" placeholder="Buscar producto o código…" value="${esc(invq)}" style="margin:0;flex:1;min-width:0" autocomplete="off"><button type="button" class="btn" data-a="invscan">📷 Recibir</button></div><div class="chips">${[['all','Todos'],['trk','Controlados'],['low','Bajo mínimo'],['out','Sin existencias']].map(([k,l])=>`<button type="button" class="tab ${invf===k?'on':''}" data-a="invf" data-v="${k}">${l}</button>`).join('')}</div><div id="invrows">${invRows()}</div>${lotCard()}`;
 }
 document.addEventListener('keydown',e=>{
   const t=e.target;if(e.key!=='Enter'||!t)return;
@@ -1146,6 +1161,19 @@ async function loadCatalog(){
      cats:Array.isArray(s.cats)&&s.cats.length?s.cats:['General'],
      biz:(bz.data||[]).map(fromBiz),prods:(pr.data||[]).map(fromProd)};
   S.cats=allCats();
+  // Los lotes se almacenan por separado para admitir varios lotes por producto.
+  productLots=[];inventorySettings=[];lotsLoadError='';
+  const [lr,sr]=await Promise.all([
+    c.from('product_lots').select('*').order('expires_at',{ascending:true}),
+    c.from('inventory_settings').select('*')
+  ]);
+  if(lr.error||sr.error){lotsLoadError=(lr.error||sr.error).message||'No se pudieron cargar lotes';}
+  else{productLots=lr.data||[];inventorySettings=sr.data||[];}
+  if(role==='biz'){
+    const cfg=inventorySettings.find(x=>String(x.biz)===String(bid));
+    expiryDays=Math.max(1,Number(cfg&&cfg.expiry_alert_days)||30);
+    productLots=productLots.filter(x=>String(x.biz)===String(bid));
+  }else expiryDays=30;
   if(role==='admin'){
     const p=await c.from('profiles').select('biz,username').eq('role','business');
     if(!p.error)(p.data||[]).forEach(x=>{const b=S.biz.find(y=>y.id===x.biz);if(b)b.user=x.username});
@@ -1553,7 +1581,7 @@ function adminV(){
   if(sc&&atab==='con')h+=contaHtml();
   if(sc&&atab==='com')h+=compraHtml();
   if(sc&&(atab==='cxp'||atab==='cxc'))h+=deudaHtml(atab==='cxp'?'pagar':'cobrar');
-  if(sc&&atab==='aj'){const bn=(S.biz.find(b=>b.id===sc)||{}).name;h+=`<div class="card" style="margin-bottom:12px"><label>Nombre del negocio</label><input id="bzn" maxlength="60" value="${esc(bn||'')}"><button type="button" class="btn" data-a="bzsave">Guardar nombre</button></div>`}
+  if(sc&&atab==='aj'){const bn=(S.biz.find(b=>b.id===sc)||{}).name;h+=`<div class="card" style="margin-bottom:12px"><label>Nombre del negocio</label><input id="bzn" maxlength="60" value="${esc(bn||'')}"><button type="button" class="btn" data-a="bzsave">Guardar nombre</button></div><div class="card" style="margin-bottom:12px"><b>🗓️ Alertas de vencimiento</b><p class="mu">Indica con cuántos días de anticipación IPOS marcará los lotes próximos a vencer.</p><label>Generar alerta cuando falten:</label><select id="expdays">${[7,15,30,45,60,90,120].map(n=>`<option value="${n}" ${expiryDays===n?'selected':''}>${n} días</option>`).join('')}</select><button type="button" class="btn" data-a="expsave">Guardar alerta</button></div>`}
   if(sc&&atab==='aj')h+=`<div class="card row" style="margin-bottom:10px"><span><b>Importar / exportar</b><br><span class="mu">Archivo CSV (se abre en Excel). Columnas: nombre, precio, categoria, descripcion, agotado, imagen${sc?'':', negocio'}.</span></span><span><button class="btn sec sm" data-a="exp">Exportar</button> <label class="btn sec sm" style="display:inline-block;cursor:pointer">Importar<input type="file" id="imf" data-a="imp" accept=".csv,text/csv,text/plain" style="display:none"></label></span></div>`;
   if(atab==='aj'&&!sc){
     h+=dpCard();
@@ -1807,6 +1835,8 @@ document.addEventListener('click',async e=>{
   else if(a==='scanbc'){startScan(code=>{const el=$('#pbc');if(el)el.value=codes(el.value+','+code).join(',');lookupBarcode(code);return true},'📷 Escanear el código del producto');return}
   else if(a==='scx'){closeScan();return}
   else if(a==='scok'){const el=document.getElementById('scm'),c=el?el.value.trim():'';if(c&&scHandler){el.value='';const h=scHandler,done=h(c);if(done!==false)closeScan()}return}
+  else if(a==='lotadd'){const p=S.prods.find(x=>String(x.id)===String(v));if(!p)return;const code=prompt('Código o número de lote (opcional):','');if(code===null)return;const exp=prompt('Fecha de vencimiento (AAAA-MM-DD). Déjalo vacío si no vence:','');if(exp===null)return;if(exp&&!/^\d{4}-\d{2}-\d{2}$/.test(exp)){toast('Fecha no válida. Usa AAAA-MM-DD');return}if(!String(code||'').trim()&&!exp){toast('Ingresa un código de lote o una fecha de vencimiento');return}const qty=parseFloat(prompt('Cantidad de unidades de este lote:','0')||'');if(!(qty>0)){toast('La cantidad debe ser mayor que cero');return}try{const c=await ensureSb(),r=await c.rpc('stock_adjust',{p_pid:p.id,p_delta:qty,p_reason:'lote'});if(r.error)throw r.error;p.stock=Number(r.data);await lotInsert(p.id,p.biz,code,exp,qty);toast('Lote agregado y existencia actualizada ✓');render()}catch(e){toast('No se pudo guardar el lote: '+(e.message||''))}return}
+  else if(a==='expsave'){const d=Number(val('expdays'));if(!(d>0)){toast('Selecciona los días de alerta');return}try{const c=await ensureSb(),row={biz:String(bid),expiry_alert_days:d};const {error}=await c.from('inventory_settings').upsert(row,{onConflict:'biz'});if(error)throw error;expiryDays=d;const old=inventorySettings.find(x=>String(x.biz)===String(bid));if(old)old.expiry_alert_days=d;else inventorySettings.push(row);toast('Alerta de vencimiento guardada ✓');render()}catch(e){toast('No se pudo guardar. Revisa la tabla inventory_settings: '+(e.message||''))}return}
   else if(a==='stin'||a==='stout'){const p=S.prods.find(x=>x.id===v);if(!p)return;const q=parseFloat(prompt(a==='stin'?'¿Cuántas unidades entran de “'+p.name+'”?':'¿Cuántas unidades salen de “'+p.name+'”?')||'');if(!(q>0))return;await stockCall('stock_adjust',{p_pid:v,p_delta:a==='stin'?q:-q,p_reason:a==='stin'?'compra':'salida'},a==='stin'?'Entrada registrada':'Salida registrada',v)}
   else if(a==='stset'){const p=S.prods.find(x=>x.id===v);if(!p)return;const q=parseFloat(prompt('Existencia real de “'+p.name+'” (conteo):',p.stock)||'');if(!(q>=0))return;await stockCall('stock_set',{p_pid:v,p_new:q,p_reason:'conteo'},'Conteo guardado',v)}
   else if(a==='sthist'){await showMoves(v);return}
@@ -2107,7 +2137,7 @@ function qGo(n){
   qStep=n;document.querySelectorAll('#qload .qst').forEach(d=>d.hidden=+d.dataset.s!==n);
   qEl('qh').textContent='Paso '+n+' de 4: '+QT[n-1];
   qEl('qbk').hidden=n===1;qEl('qnx').hidden=n===4;qEl('qg').hidden=n!==4;
-  if(n===4)qEl('qsum').textContent=qEl('qn').value+' · '+(S.set.cur||'L')+' '+qEl('qpr').value+(qEl('qst').value?' · existencia '+qEl('qst').value:' · sin inventario')+(qPhoto?' · con foto':' · SIN FOTO')+(qEl('qc').value?' · código '+qEl('qc').value:' · sin código');
+  if(n===4)qEl('qsum').textContent=qEl('qn').value+' · '+(S.set.cur||'L')+' '+qEl('qpr').value+(qEl('qst').value?' · existencia '+qEl('qst').value:' · sin inventario')+(qPhoto?' · con foto':' · SIN FOTO')+(qEl('qc').value?' · código '+qEl('qc').value:' · sin código')+(qEl('qlot')&&qEl('qlot').value?' · lote '+qEl('qlot').value:'')+(qEl('qexp')&&qEl('qexp').value?' · vence '+qEl('qexp').value:'');
   qEl('qload').scrollTop=0;
 }
 function qNext(){
@@ -2124,7 +2154,7 @@ function qOpen(){
     <button type="button" class="btn org" id="qs" style="width:100%">📷 Escanear</button><label>O escribe el código (déjalo vacío si no tiene)</label><input id="qc" inputmode="numeric"></div>
   <div class="qst" data-s="2"><button type="button" class="btn org" id="qcam" style="width:100%">📸 Abrir cámara</button><video id="qv" playsinline muted hidden></video><button type="button" class="btn" id="qshot" style="width:100%" hidden>⭕ Capturar</button><label class="btn sec" style="display:block;text-align:center">Elegir un archivo<input type="file" id="qf" accept="image/*" hidden></label><img id="qp" alt="Vista previa de la foto" hidden></div>
   <div class="qst" data-s="3"><label>Nombre</label><input id="qn"><label>Precio de venta (${esc(S.set.cur||'L')})</label><input id="qpr" type="number" min="0" step="0.01" inputmode="decimal"><label>Existencia (opcional)</label><input id="qst" type="number" min="0" step="1" inputmode="numeric" placeholder="Unidades que hay"></div>
-  <div class="qst" data-s="4"><p id="qsum"></p><label>Categoría</label><input id="qcat" list="qcats" placeholder="General"><datalist id="qcats">${allCats().map(c=>`<option value="${esc(c)}">`).join('')}</datalist><label>Descripción (opcional)</label><textarea id="qd" rows="2"></textarea></div>
+  <div class="qst" data-s="4"><p id="qsum"></p><label>Categoría</label><input id="qcat" list="qcats" placeholder="General"><datalist id="qcats">${allCats().map(c=>`<option value="${esc(c)}">`).join('')}</datalist><label>Código de lote (opcional)</label><input id="qlot" placeholder="Ej. LOTE-001"><label>Fecha de vencimiento (opcional)</label><input id="qexp" type="date"><small class="mu">Si ingresas lote o vencimiento, se registrará el lote con la existencia inicial.</small><label>Descripción (opcional)</label><textarea id="qd" rows="2"></textarea></div>
   <div id="qmsg" role="status"></div>
   <div class="row" style="flex-wrap:nowrap"><button type="button" class="btn sec" id="qbk">← Atrás</button><button type="button" class="btn" id="qnx" style="flex:1">Siguiente →</button><button type="button" class="btn org" id="qg" style="flex:1">Guardar y siguiente</button></div>`;
   document.body.appendChild(w);qPhoto='';qCount=0;qGo(1);
@@ -2162,7 +2192,9 @@ async function qSave(){
     let warn='';
     if(stock>0){const c=await ensureSb(),r=await c.rpc('stock_adjust',{p_pid:id,p_delta:stock,p_reason:'inicial'});
       if(r.error)warn=' Pero la existencia NO se guardó; agrégala en Inventario.';else{const p=S.prods.find(x=>x.id===id);if(p)p.stock=stock}}
-    ['qc','qn','qpr','qst','qd'].forEach(i=>qEl(i).value='');qPhoto='';qEl('qp').hidden=true;qGo(1);
+    const lotCode=qEl('qlot').value.trim(),expires=qEl('qexp').value;
+    if(lotCode||expires){try{await lotInsert(id,biz,lotCode,expires,Math.max(0,stock||0))}catch(le){warn+=' No se pudo guardar el lote: '+(le.message||'revisa la tabla product_lots')}}
+    ['qc','qn','qpr','qst','qd','qlot','qexp'].forEach(i=>qEl(i).value='');qPhoto='';qEl('qp').hidden=true;qGo(1);
     qMsg('Guardado: '+name+' ('+(++qCount)+' en esta sesión).'+warn,!!warn);qEl('qload').scrollTop=0;
   }catch(e){qMsg((e&&e.message)||'No se pudo guardar.',true)}
   finally{qBusy=false;const g=qEl('qg');if(g)g.disabled=false}
