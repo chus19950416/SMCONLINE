@@ -2449,5 +2449,44 @@ function qin(p,f){
   },true);
 })();
 </script>
+<style>
+/* Sin scroll horizontal */
+html,body{overflow-x:hidden}
+#app .xls,#app .xt,#app .wrap{overflow-x:visible!important;max-width:100%!important}
+#app table{width:100%!important;min-width:0!important}
+#app th,#app td{min-width:0!important;max-width:none!important;white-space:normal!important;overflow-wrap:anywhere;padding:5px 4px!important;position:static!important}
+#app th{overflow-wrap:normal;font-size:12px}
+#app td .qin{min-width:0!important;width:100%!important;margin:0;padding:5px 4px;min-height:0;font-size:13px}
+#app td .qimg+.qin,#app td .mini-img+.qin{width:calc(100% - 52px)!important}
+#app td .btn.sm{padding:5px 7px;min-height:0;min-width:0;margin:1px}
+@media (min-width:1001px){
+ #app .xls th:nth-child(2){width:28%}
+ #app .xls th:nth-child(4),#app .xls th:nth-child(5),#app .xls th:nth-child(7){width:7%}
+ #app td [data-qf="name"]{min-width:120px!important}
+ #app td [data-qf="stock"],#app td [data-qf="minst"],#app td [data-qf="cost"],#app td [data-qf="price"]{min-width:52px!important}
+}
+@media (max-width:1000px){
+ #app table,#app tbody,#app tr,#app td{display:block;width:100%!important;box-sizing:border-box}
+ #app thead,#app tr.qhead{display:none}
+ #app tr{border-bottom:3px solid var(--bd);padding:8px}
+ #app td{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:0!important;text-align:left!important}
+ #app td[data-l]:before{content:attr(data-l);flex:0 0 92px;font-size:12px;opacity:.7}
+ #app td>.qin,#app td>div{flex:1 1 0}
+ #app td .qin{font-size:16px;border-color:#ccc}
+}
+</style>
+<script>
+(()=>{
+  const label=()=>document.querySelectorAll('#app table').forEach(t=>{
+    let h=[];
+    t.querySelectorAll('tr').forEach(r=>{
+      if(r.querySelector('th')){h=[...r.children].map(c=>c.textContent.trim());r.classList.add('qhead');return}
+      [...r.children].forEach((c,i)=>{if(h[i]&&!['#','Producto','Acciones'].includes(h[i])&&c.dataset.l!==h[i])c.dataset.l=h[i]});
+    });
+  });
+  new MutationObserver(label).observe(document.getElementById('app'),{childList:true,subtree:true});
+  label();
+})();
+</script>
 </body>
 </html>
