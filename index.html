@@ -685,7 +685,7 @@ function addByBarcode(code){
 }
 function billEnter(q){
   if(!q)return;
-  if(/^\d{6,14}$/.test(q)){addByBarcode(q)}
+  if(/^\d{6,14}$/.test(q)){beep();addByBarcode(q)}
   else{const qq=q.toLowerCase(),ps=S.prods.filter(p=>p.biz===bid&&p.name.toLowerCase().includes(qq));if(ps.length)addLine(ps[0]);else toast('No encontré “'+q+'”')}
   bill.q='';const i=document.getElementById('bq');if(i){i.value='';i.focus()}const o=document.getElementById('bres');if(o)o.innerHTML=facResHtml();
 }
@@ -771,7 +771,7 @@ document.addEventListener('keydown',e=>{
   const t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
   const now=Date.now();if(now-wlast>120)wbuf='';wlast=now;
   if(e.key&&e.key.length===1&&/[0-9A-Za-z-]/.test(e.key))wbuf+=e.key;
-  else if(e.key==='Enter'&&wbuf.length>=6){addByBarcode(wbuf);wbuf=''}
+  else if(e.key==='Enter'&&wbuf.length>=6){beep();addByBarcode(wbuf);wbuf=''}
 });
 function facHistRows(mo){
   const fq=bill.fq.toLowerCase();
@@ -1834,7 +1834,7 @@ document.addEventListener('click',async e=>{
   else if(a==='bscan'){startScan(code=>{addByBarcode(code);return false},'📷 Escanear productos');return}
   else if(a==='scanbc'){startScan(code=>{const el=$('#pbc');if(el)el.value=codes(el.value+','+code).join(',');lookupBarcode(code);return true},'📷 Escanear el código del producto');return}
   else if(a==='scx'){closeScan();return}
-  else if(a==='scok'){const el=document.getElementById('scm'),c=el?el.value.trim():'';if(c&&scHandler){el.value='';const h=scHandler,done=h(c);if(done!==false)closeScan()}return}
+  else if(a==='scok'){const el=document.getElementById('scm'),c=el?el.value.trim():'';if(c&&scHandler){el.value='';beep();const h=scHandler,done=h(c);if(done!==false)closeScan()}return}
   else if(a==='lotadd'){const p=S.prods.find(x=>String(x.id)===String(v));if(!p)return;const code=prompt('Código o número de lote (opcional):','');if(code===null)return;const exp=prompt('Fecha de vencimiento (AAAA-MM-DD). Déjalo vacío si no vence:','');if(exp===null)return;if(exp&&!/^\d{4}-\d{2}-\d{2}$/.test(exp)){toast('Fecha no válida. Usa AAAA-MM-DD');return}if(!String(code||'').trim()&&!exp){toast('Ingresa un código de lote o una fecha de vencimiento');return}const qty=parseFloat(prompt('Cantidad de unidades de este lote:','0')||'');if(!(qty>0)){toast('La cantidad debe ser mayor que cero');return}try{const c=await ensureSb(),r=await c.rpc('stock_adjust',{p_pid:p.id,p_delta:qty,p_reason:'lote'});if(r.error)throw r.error;p.stock=Number(r.data);await lotInsert(p.id,p.biz,code,exp,qty);toast('Lote agregado y existencia actualizada ✓');render()}catch(e){toast('No se pudo guardar el lote: '+(e.message||''))}return}
   else if(a==='expsave'){const d=Number(val('expdays'));if(!(d>0)){toast('Selecciona los días de alerta');return}try{const c=await ensureSb(),row={biz:String(bid),expiry_alert_days:d};const {error}=await c.from('inventory_settings').upsert(row,{onConflict:'biz'});if(error)throw error;expiryDays=d;const old=inventorySettings.find(x=>String(x.biz)===String(bid));if(old)old.expiry_alert_days=d;else inventorySettings.push(row);toast('Alerta de vencimiento guardada ✓');render()}catch(e){toast('No se pudo guardar. Revisa la tabla inventory_settings: '+(e.message||''))}return}
   else if(a==='stin'||a==='stout'){const p=S.prods.find(x=>x.id===v);if(!p)return;const q=parseFloat(prompt(a==='stin'?'¿Cuántas unidades entran de “'+p.name+'”?':'¿Cuántas unidades salen de “'+p.name+'”?')||'');if(!(q>0))return;await stockCall('stock_adjust',{p_pid:v,p_delta:a==='stin'?q:-q,p_reason:a==='stin'?'compra':'salida'},a==='stin'?'Entrada registrada':'Salida registrada',v)}
