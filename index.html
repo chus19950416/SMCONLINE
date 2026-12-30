@@ -1540,7 +1540,7 @@ function adminV(){
   if(atab==='prod'){
     if(!S.biz.length)return h+'<div class="card">Primero crea un negocio.</div>';
     const e=ed&&ed.t==='prod'?S.prods.find(p=>p.id===ed.id)||{}:{};
-    ensureImgs(e);h+=`<div class="card${e.id?' pmodal':''}"><b>${e.id?'Editar':'Nuevo'} producto</b>${SB.length>1?`<label>Negocio</label><select id="pb">${SB.map(b=>`<option value="${b.id}" ${b.id===(e.biz||fb)?'selected':''}>${esc(b.name)}</option>`).join('')}</select>`:`<input type="hidden" id="pb" value="${esc((SB[0]||{}).id||'')}">`}
+    ensureImgs(e);if(!e.id)h+='<div class="row" style="justify-content:flex-start;margin-bottom:8px"><button type="button" class="btn" data-pnew="1">➕ Nuevo producto</button></div>';h+=`<div class="card pmodal"${e.id||window.pnew?'':' style="display:none"'}><b>${e.id?'Editar':'Nuevo'} producto</b>${SB.length>1?`<label>Negocio</label><select id="pb">${SB.map(b=>`<option value="${b.id}" ${b.id===(e.biz||fb)?'selected':''}>${esc(b.name)}</option>`).join('')}</select>`:`<input type="hidden" id="pb" value="${esc((SB[0]||{}).id||'')}">`}
 <label>Nombre</label><input id="pn" value="${esc(e.name)}" autocomplete="off">
 <label>Precio (${esc(S.set.cur||'L')})</label><input id="pp" type="number" step="0.01" inputmode="decimal" value="${esc(e.price)}">
 <label>Código de barras <span class="mu">(opcional)</span></label><div class="row" style="flex-wrap:nowrap;gap:6px"><input id="pbc" inputmode="text" value="${esc(e.barcode||prefillBc)}" placeholder="Varios códigos separados por coma" autocomplete="off" style="margin:0;flex:1;min-width:0"><button type="button" class="btn sec sm" data-a="scanbc">📷 Escanear</button><button type="button" class="btn sec sm" data-a="gencode" title="Generar código">✨ Generar</button></div><div id="pbcmsg" class="mu" style="margin-bottom:6px"></div>
@@ -1553,7 +1553,7 @@ function adminV(){
 <label style="display:flex;gap:8px;align-items:center;color:var(--tx);margin:6px 0"><input type="checkbox" id="ptrk" style="width:auto;margin:0" ${e.track?'checked':''}> Controlar existencias (inventario)</label>
 <div id="stk" ${e.track?'':'hidden'}>${e.id?`<div class="mu">Existencia actual: <b>${Number(e.stock)}</b> · cámbiala en la pestaña Inventario</div>`:`<label>Existencia inicial</label><input id="pst" type="number" min="0" step="any" inputmode="decimal">`}<label>Avisarme cuando queden (mínimo)</label><input id="pmin" type="number" min="0" step="any" inputmode="decimal" value="${e.minst?esc(e.minst):''}"><label>Costo <span class="mu">(opcional, para calcular el valor del inventario)</span></label><input id="pcost" type="number" min="0" step="0.01" inputmode="decimal" value="${e.cost?esc(e.cost):''}"></div>
 </details>
-<button class="btn" data-a="sprod" data-v="${esc(e.id||'')}">Guardar</button> ${e.id?'<button class="btn sec" data-a="cancel">Cancelar</button>':''}</div><br>`;
+<button class="btn" data-a="sprod" data-v="${esc(e.id||'')}">Guardar</button> ${e.id?'<button class="btn sec" data-a="cancel">Cancelar</button>':'<button type="button" class="btn sec" data-pnew="0">Cancelar</button>'}</div>`;
     const PA=perList(30);alim=Math.min(Math.max(1,alim),Math.max(1,Math.ceil(SP.length/PA)));
     const visSP=SP.slice((alim-1)*PA,alim*PA);
     if(sc)h+='<div class="row" style="justify-content:flex-start;margin-bottom:8px"><button type="button" class="btn sm" data-a="genall">✨ Generar códigos faltantes</button><button type="button" class="btn sec sm" data-a="lbl" data-v="">🏷️ Todas las etiquetas</button></div>';
@@ -1732,7 +1732,7 @@ document.addEventListener('click',async e=>{
     try{toast(pimgs.some(x=>x.isNew)||aiDraft.enhanced?'Subiendo imágenes…':'Guardando…');o.imgs=await uploadImgs(o.biz,o.id)}catch(err){toast(err.message||'No se pudo subir la imagen');return}
     o.img=o.imgs[0]||undefined;
     resetAiDraft('');pimgsKey=null;
-    i<0?S.prods.push(o):S.prods[i]=o;ed=null;toast('Producto guardado ✓');
+    i<0?S.prods.push(o):S.prods[i]=o;ed=null;window.pnew=false;toast('Producto guardado ✓');
     await save();
     if(sbStatus==='online'){removeOldImgs(oldUrls.filter(u=>!o.imgs.includes(u)));
       if(i<0&&o.track&&initStock>0){const c1=await ensureSb();const rr=await c1.rpc('stock_adjust',{p_pid:o.id,p_delta:initStock,p_reason:'inicial'});if(!rr.error){try{await loadCatalog()}catch(e){}render()}}}
@@ -2369,7 +2369,7 @@ function qin(p,f){
     else{if(v===''||!(+v>=0)){t.value=p.price;return}p.price=+v}
     persist().then(ok=>{if(ok)toast('Guardado ✓')});
   });
-  addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.qf)e.target.blur();if(e.key==='Escape'){if(document.getElementById('qdlg'))close();else{const x=document.querySelector('.pmodal [data-a="cancel"]');if(x)x.click()}}});
+  addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.qf)e.target.blur();if(e.key==='Escape'){if(document.getElementById('qdlg'))close();else{const x=[...document.querySelectorAll('.pmodal [data-a="cancel"],.pmodal [data-pnew="0"]')].find(n=>n.getClientRects().length);if(x)x.click()}}});
   const close=()=>{const d=document.getElementById('qdlg');if(d)d.remove();qid=null};
   async function setImg(file){
     const p=find(qid);if(!p||!file)return;
@@ -2406,6 +2406,11 @@ function qin(p,f){
       document.body.appendChild(d);
     }
   });
+  addEventListener('click',e=>{
+    const n=e.target.closest('[data-pnew]');
+    if(n){window.pnew=n.dataset.pnew==='1';if(!window.pnew){pimgsKey=null;resetAiDraft('')}render()}
+    else if(e.target.closest('[data-a="atab"],[data-a="eprod"]'))window.pnew=false;
+  },true);
   addEventListener('paste',e=>{
     if(!qid)return;
     const f=[...(e.clipboardData.files||[])].find(x=>x.type.startsWith('image/'));
