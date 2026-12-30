@@ -2549,5 +2549,48 @@ addEventListener('input',e=>{
 },true);
 </script>
 <style>#pn,#pcat,#pcat option,#qn,#qcat,[data-qf="name"],[data-qf="cat"]{text-transform:uppercase}</style>
+<script>
+/* Asistente: categorías que se filtran y vencimiento por día, mes y año */
+(()=>{
+  function categorias(inp){
+    inp.removeAttribute('list');inp.setAttribute('autocomplete','off');
+    const box=document.createElement('div');box.style.cssText='display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow-y:auto;margin:6px 0';
+    inp.after(box);
+    const norm=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
+    const pintar=all=>{
+      const q=all?'':norm(inp.value);
+      const l=catsOf(qBiz()).filter(c=>norm(c).includes(q));
+      box.innerHTML=l.map(c=>`<button type="button" class="btn ${norm(c)===norm(inp.value)?'':'sec'} sm">${esc(c)}</button>`).join('')||'<small class="mu">Categoría nueva: se creará al guardar.</small>';
+    };
+    inp.addEventListener('input',()=>pintar(false));
+    inp.addEventListener('focus',()=>pintar(true));
+    box.addEventListener('click',e=>{const b=e.target.closest('button');if(b){inp.value=b.textContent;pintar(true)}});
+    pintar(true);
+  }
+  function fecha(inp){
+    const meses=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    const row=document.createElement('div');row.style.cssText='display:flex;gap:6px';
+    const sel=(t,l)=>{const x=document.createElement('select');x.setAttribute('aria-label',t);x.style.cssText='flex:1;min-width:0';x.innerHTML=`<option value="">${t}</option>`+l.map(([v,n])=>`<option value="${v}">${n}</option>`).join('');row.appendChild(x);return x};
+    const p=n=>String(n).padStart(2,'0'),y0=new Date().getFullYear();
+    const d=sel('Día',Array.from({length:31},(_,i)=>[p(i+1),i+1]));
+    const m=sel('Mes',meses.map((n,i)=>[p(i+1),p(i+1)+' · '+n]));
+    const y=sel('Año',Array.from({length:12},(_,i)=>[y0+i,y0+i]));
+    const nat=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+    Object.defineProperty(inp,'value',{get(){return nat.get.call(this)},set(v){nat.set.call(this,v);if(!v)d.value=m.value=y.value=''}});
+    row.addEventListener('change',()=>{
+      const max=m.value?new Date(+y.value||2024,+m.value,0).getDate():31;
+      [...d.options].forEach(o=>o.disabled=+o.value>max);
+      if(+d.value>max)d.value=p(max);
+      nat.set.call(inp,d.value&&m.value&&y.value?`${y.value}-${m.value}-${d.value}`:'');
+    });
+    inp.type='hidden';inp.after(row);
+  }
+  new MutationObserver(()=>{
+    const c=document.getElementById('qcat'),f=document.getElementById('qexp');
+    if(c&&!c.dataset.ok){c.dataset.ok=1;categorias(c)}
+    if(f&&!f.dataset.ok){f.dataset.ok=1;fecha(f)}
+  }).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
 </body>
 </html>
