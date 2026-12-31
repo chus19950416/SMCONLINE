@@ -621,6 +621,14 @@ function asisRes(){
   const w=q.split(/\s+/),l=S.prods.filter(p=>p.biz===bid&&(hasCode(p,q)||w.every(x=>p.name.toLowerCase().includes(x))));
   return l.slice(0,5).map(p=>`<button type="button" class="cpk" data-a="asadd" data-v="${esc(p.id)}">${mini(p)}<span>${esc(p.name)}<br><small>${m(p.price)}${p.track?' · hay '+Number(p.stock):''}</small></span><b>＋</b></button>`).join('')||'<p class="mu" style="padding:8px">No encontré ese producto. Usa “Producto Rápido”.</p>';
 }
+/* asistente de búsqueda en la lista de productos */
+let psq='',prodList=null;
+const psNorm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function psFilter(list){const q=psq.trim();if(!q)return list;const w=psNorm(q).split(/\s+/);
+  return list.filter(p=>{if(hasCode(p,q))return true;const t=psNorm(p.name+' '+p.cat+' '+codes(p.barcode).join(' '));return w.every(x=>t.includes(x))})}
+function psShow(){const o=document.getElementById('plist');if(o&&prodList){o.innerHTML=prodList();pageTables()}}
+function psSet(v){psq=v;alim=1;const i=document.getElementById('psq');if(i)i.value=v;psShow()}
+addEventListener('input',e=>{if(e.target.id==='psq'){psq=e.target.value;alim=1;psShow()}});
 function asisAdd(p){if(addLine(p)){asq='';bill.tab='fac';toast('+1 '+p.name);render()}}
 addEventListener('input',e=>{if(e.target.id==='asq'){asq=e.target.value;const o=document.getElementById('asr');if(o)o.innerHTML=asisRes()}});
 addEventListener('keydown',e=>{if(e.target.id!=='asq'||e.key!=='Enter')return;e.preventDefault();const p=byCode(asq.trim());if(p){e.target.value='';asisAdd(p)}});
@@ -1599,15 +1607,19 @@ function adminV(){
 <div id="stk" ${e.track?'':'hidden'}>${e.id?`<div class="mu">Existencia actual: <b>${Number(e.stock)}</b> · cámbiala en la pestaña Inventario</div>`:`<label>Existencia inicial</label><input id="pst" type="number" min="0" step="any" inputmode="decimal">`}<label>Avisarme cuando queden (mínimo)</label><input id="pmin" type="number" min="0" step="any" inputmode="decimal" value="${e.minst?esc(e.minst):''}"><label>Costo <span class="mu">(opcional, para calcular el valor del inventario)</span></label><input id="pcost" type="number" min="0" step="0.01" inputmode="decimal" value="${e.cost?esc(e.cost):''}"></div>
 </details>
 <button class="btn" data-a="sprod" data-v="${esc(e.id||'')}">Guardar</button> ${e.id?'<button class="btn sec" data-a="cancel">Cancelar</button>':'<button type="button" class="btn sec" data-pnew="0">Cancelar</button>'}</div>`;
-    const PA=perList(30);alim=Math.min(Math.max(1,alim),Math.max(1,Math.ceil(SP.length/PA)));
-    const visSP=SP.slice((alim-1)*PA,alim*PA);
-    h+='<div class="row" style="justify-content:flex-start;gap:8px;margin-bottom:8px"><label class="btn sec sm" style="cursor:pointer;margin:0">📥 Importar Excel<input type="file" data-a="imp" accept=".xlsx,.xls,.csv" hidden></label><button type="button" class="btn sec sm" data-a="exp">📤 Exportar Excel</button></div>';
-    if(sc)h+='<div class="row" style="justify-content:flex-start;margin-bottom:8px"><button type="button" class="btn sm" data-a="genall">✨ Generar códigos faltantes</button><button type="button" class="btn sec sm" data-a="lbl" data-v="">🏷️ Todas las etiquetas</button></div>';
-    h+=`<div class="mu" style="margin-bottom:8px">Mostrando ${visSP.length} de ${SP.length} productos</div>`;
+    prodList=()=>{const FP=psFilter(SP),PA=perList(30);alim=Math.min(Math.max(1,alim),Math.max(1,Math.ceil(FP.length/PA)));let h='';
+    const visSP=FP.slice((alim-1)*PA,alim*PA);
+    h+=`<div class="mu" style="margin-bottom:8px">Mostrando ${visSP.length} de ${FP.length} productos${psq.trim()?' encontrados':''}</div>`;
+    if(!FP.length&&psq.trim())return h+'<div class="card">No encontré ese producto. Prueba con otra palabra, la categoría o el código.</div>';
     h+=tbl(['Producto','Precio','Categoría','Stock','Acciones'],visSP.map(p=>{const bt=(a,t,l,c)=>`<button type="button" class="btn ${c||'sec'} sm" data-a="${a}" data-v="${esc(p.id)}" title="${l}" aria-label="${l}">${t}</button>`;
       return [`<button type="button" class="qimg" data-qi="${esc(p.id)}" title="Cambiar foto">${mini(p)}</button>${qin(p,'name')}${sc?'':'<br><small>'+esc((S.biz.find(x=>x.id===p.biz)||{}).name||'—')+'</small>'}`,qin(p,'price'),qin(p,'cat'),qin(p,'stock'),
       (imgSrc(p)?bt('dlprodimg','⬇','Descargar foto'):'')+bt('tvis',p.visible===false?'🚫':'👁','Mostrar u ocultar del catálogo')+bt('toff',p.off?'⛔':'✅','Disponible o agotado')+bt('eprod','✏️','Editar')+(sc&&codes(p.barcode).length?bt('lbl','🏷️','Etiqueta'):'')+bt('dprod','🗑️','Borrar','red')]}));
-    h+=pager('amore',alim,Math.ceil(SP.length/PA));
+    h+=pager('amore',alim,Math.ceil(FP.length/PA));
+    return h};
+    h+='<div class="row" style="justify-content:flex-start;gap:8px;margin-bottom:8px"><label class="btn sec sm" style="cursor:pointer;margin:0">📥 Importar Excel<input type="file" data-a="imp" accept=".xlsx,.xls,.csv" hidden></label><button type="button" class="btn sec sm" data-a="exp">📤 Exportar Excel</button></div>';
+    if(sc)h+='<div class="row" style="justify-content:flex-start;margin-bottom:8px"><button type="button" class="btn sm" data-a="genall">✨ Generar códigos faltantes</button><button type="button" class="btn sec sm" data-a="lbl" data-v="">🏷️ Todas las etiquetas</button></div>';
+    h+=`<div class="asist"><div class="asrow"><input id="psq" autocomplete="off" enterkeyhint="search" aria-label="Buscar producto" placeholder="🔍 Buscar por nombre, categoría o código" value="${esc(psq)}">${window.SpeechRecognition||window.webkitSpeechRecognition?'<button type="button" class="btn sec" data-a="psmic" title="Buscar por voz" aria-label="Buscar por voz">🎤</button>':''}<button type="button" class="btn sec" data-a="psscan" title="Escanear código" aria-label="Escanear código">📷</button><button type="button" class="btn sec" data-a="psclear" title="Limpiar" aria-label="Limpiar búsqueda">✕</button></div></div>`;
+    h+=`<div id="plist">${prodList()}</div>`;
   }
   if(atab==='fac'&&sc)h+=facV();
   if(atab==='inv'&&sc)h+=invV();
@@ -1952,6 +1964,9 @@ document.addEventListener('click',async e=>{
   else if(a==='cjadd'){const r=await cajFn({action:'create',caja:val('cjn').trim(),username:val('cju').trim().toLowerCase(),password:val('cjp')});if(r.error){toast(r.error);return}toast('Cajero creado ✓');cajeros=null;render()}
   else if(a==='cjdel'){if(!confirm('¿Eliminar este cajero?'))return;const r=await cajFn({action:'delete',id:v});if(r.error){toast(r.error);return}cajeros=null;render()}
   else if(a==='asadd'){const p=S.prods.find(x=>x.id===v&&x.biz===bid);if(p)asisAdd(p)}
+  else if(a==='psclear'){psSet('');return}
+  else if(a==='psscan'){startScan(code=>{psSet(code);return true},'📷 Buscar producto');return}
+  else if(a==='psmic'){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;const r=new SR();r.lang='es-HN';r.onresult=ev=>psSet(ev.results[0][0].transcript.replace(/\.$/,''));r.start();return}
   else if(a==='asmic'){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;const r=new SR();r.lang='es-HN';
     r.onresult=ev=>{asq=ev.results[0][0].transcript.replace(/\.$/,'');const i=document.getElementById('asq'),o=document.getElementById('asr');if(i)i.value=asq;if(o)o.innerHTML=asisRes()};
     r.onerror=()=>toast('No pude escucharte: revisa el permiso del micrófono');r.start();toast('🎤 Di el nombre del producto');return}
