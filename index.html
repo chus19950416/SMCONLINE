@@ -1342,44 +1342,87 @@ document.addEventListener('paste',async e=>{
   e.preventDefault();await addImgs(fs,true);
 });
 const q2=x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"';
-async function exportCSV(){
-  const sc=role==='biz'?bid:null,ps=S.prods.filter(p=>!sc||p.biz===sc);
-  const H=['nombre','precio','categoria','descripcion','agotado','imagen'].concat(sc?[]:['negocio']);
-  const rows=[H.map(q2).join(',')].concat(ps.map(p=>{const b=S.biz.find(x=>x.id===p.biz)||{};const r=[p.name,p.price,p.cat||'General',p.desc,p.off?'si':'no',/^https?:\/\//.test(p.img||'')?p.img:''];if(!sc)r.push(b.name);return r.map(q2).join(',')}));
-  const blob=new Blob(['\ufeff'+rows.join('\r\n')],{type:'text/csv;charset=utf-8;'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='productos.csv';document.body.appendChild(a);a.click();a.remove();
-  toast('Archivo listo ✓');
+/* Excel: importar y exportar productos */
+let xlsLoading=null;
+function loadXlsx(){
+  if(window.XLSX)return Promise.resolve();if(xlsLoading)return xlsLoading;
+  xlsLoading=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';s.onload=()=>ok();s.onerror=()=>{xlsLoading=null;s.remove();no(new Error('sin conexión'))};document.head.appendChild(s)});
+  return xlsLoading;
 }
-function parseCSV(t){
-  t=t.replace(/^\ufeff/,'');const f=t.split(/\r?\n/)[0]||'';const d=(f.match(/;/g)||[]).length>(f.match(/,/g)||[]).length?';':',';
-  const rows=[];let r=[],c='',q=false;
-  for(let i=0;i<t.length;i++){const ch=t[i];
-    if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
-    else if(ch==='"')q=true;else if(ch===d){r.push(c);c=''}
-    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(c);c='';if(r.some(x=>x.trim()))rows.push(r);r=[]}else c+=ch}
-  r.push(c);if(r.some(x=>x.trim()))rows.push(r);return rows;
+async function exportCSV(){
+  try{await loadXlsx()}catch(e){toast('No se pudo cargar Excel. Revisa tu internet.');return}
+  const sc=role==='biz'?bid:null,ps=S.prods.filter(p=>!sc||p.biz===sc);
+  const H=['nombre','precio','costo','categoria','codigo','descripcion','agotado','imagen'].concat(sc?[]:['negocio']);
+  const rows=ps.map(p=>{const b=S.biz.find(x=>x.id===p.biz)||{};const r=[p.name,Number(p.price)||0,p.cost?Number(p.cost):'',p.cat||'General',String(p.barcode||''),p.desc||'',p.off?'si':'no',/^https?:\/\//.test(p.img||'')?p.img:''];if(!sc)r.push(b.name||'');return r});
+  const ws=XLSX.utils.aoa_to_sheet([H].concat(rows));
+  ws['!cols']=[34,10,10,18,18,30,9,30,22].slice(0,H.length).map(wch=>({wch}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Productos');
+  XLSX.writeFile(wb,'productos.xlsx');
+  toast(ps.length?'Archivo de Excel listo ✓':'Plantilla de Excel lista ✓');
+}
+function xlsNum(v){
+  if(typeof v==='number')return v;
+  let t=String(v).replace(/[^0-9.,-]/g,'');
+  if(/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t))t=t.replace(/,/g,'');else t=t.replace(',','.');
+  return parseFloat(t);
+}
+/* descarga la foto de un enlace y la guarda en Supabase Storage */
+async function fotoDeEnlace(url,biz,pid){
+  if(url.startsWith(SUPABASE_URL+'/storage/'))return url;
+  let blob=null;
+  try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),10000);try{const r=await fetch(url,{signal:ac.signal});if(r.ok){const b=await r.blob();if(/^image\//.test(b.type))blob=b}}finally{clearTimeout(tm)}}catch(e){}
+  if(!blob&&/^https?:/.test(url))blob=await isBlob({full:url});
+  if(!blob)throw new Error('no se pudo descargar');
+  const small=await shrink(blob,450,0.65);
+  let h=0;for(const ch of url)h=(h*31+ch.charCodeAt(0))>>>0;
+  const c=await ensureSb(),path=biz+'/'+pid+'-x'+h.toString(36)+'.jpg';
+  const {error}=await c.storage.from('product-images').upload(path,small,{cacheControl:'31536000',contentType:'image/jpeg',upsert:false});
+  if(error&&!/exists|duplicate/i.test(error.message))throw new Error(error.message);
+  return c.storage.from('product-images').getPublicUrl(path).data.publicUrl;
 }
 async function importCSV(f){
-  const rows=parseCSV(await f.text());
-  const nm=x=>x.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  let rows;
+  try{
+    await loadXlsx();
+    const wb=/\.csv$/i.test(f.name)?XLSX.read(await f.text(),{type:'string',raw:true}):XLSX.read(await f.arrayBuffer(),{type:'array'});
+    rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',blankrows:false});
+  }catch(e){toast('No se pudo leer el archivo');return}
   if(rows.length<2){toast('El archivo no tiene productos');return}
+  const nm=x=>String(x).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   const H=rows[0].map(nm),ix=k=>H.indexOf(k);
   if(ix('nombre')<0||ix('precio')<0){toast('Faltan las columnas nombre y precio');return}
+  if(!confirm('Se van a importar '+(rows.length-1)+' filas. Los productos que ya existen se actualizarán. ¿Continuar?'))return;
   const sc=role==='biz'?bid:null,def=sc||val('pb')||(S.biz[0]||{}).id;
-  let add=0,upd=0,skip=0;
+  let add=0,upd=0,skip=0;const fotos=[],fallas=[];
   for(const r of rows.slice(1)){
-    const g=k=>ix(k)<0?'':(r[ix(k)]||'').trim();
-    const name=g('nombre'),price=parseFloat(g('precio').replace(/[^0-9.,-]/g,'').replace(',','.'));
+    const g=k=>ix(k)<0?'':String(r[ix(k)]??'').trim();
+    const name=g('nombre'),price=xlsNum(g('precio'));
     let biz=def;
-    if(!sc&&g('negocio')){const b=S.biz.find(x=>x.name.toLowerCase()===g('negocio').toLowerCase());if(!b){skip++;continue}biz=b.id}
+    if(!sc&&g('negocio')){const b=S.biz.find(x=>nm(x.name)===nm(g('negocio')));if(!b){skip++;continue}biz=b.id}
     if(!name||!(price>0)||!biz){skip++;continue}
-    const catVal=g('categoria')||'General';{const bzI=S.biz.find(x=>x.id===biz);if(bzI){const L=catsOf(biz);if(!L.some(c=>c.toLowerCase()===catVal.toLowerCase())){L.push(catVal);bzI.cats=L}}}const o={biz,name,price,cat:catVal,desc:g('descripcion'),off:/^(si|sí|1|true|x)$/i.test(g('agotado'))};
-    const im=g('imagen');if(/^https?:\/\//.test(im)||im.startsWith('data:image/')){o.img=im;o.imgs=[im]}
-    const old=S.prods.find(p=>p.biz===biz&&p.name.toLowerCase()===name.toLowerCase());
-    if(old){Object.assign(old,o);upd++}else{S.prods.push(Object.assign({id:uid()},o));add++}
+    const bc=g('codigo'),list=codes(bc),mine=S.prods.filter(p=>p.biz===biz);
+    const byBc=list.length?mine.find(p=>codes(p.barcode).some(c=>list.includes(c))):null;
+    const old=byBc||mine.find(p=>p.name.toLowerCase()===name.toLowerCase());
+    if(list.length&&mine.some(p=>p!==old&&codes(p.barcode).some(c=>list.includes(c)))){skip++;continue}
+    /* una celda vacía no borra lo que el producto ya tiene */
+    const o={biz,name,price};
+    if(bc)o.barcode=list.join(',');
+    if(g('costo')&&xlsNum(g('costo'))>=0)o.cost=xlsNum(g('costo'));
+    if(g('descripcion'))o.desc=g('descripcion');
+    if(g('agotado'))o.off=/^(si|sí|1|true|x)$/i.test(g('agotado'));
+    const cat=g('categoria');
+    if(cat){o.cat=cat;const bz=S.biz.find(x=>x.id===biz);if(bz){const L=catsOf(biz);if(!L.some(c=>c.toLowerCase()===cat.toLowerCase())){L.push(cat);bz.cats=L}}}
+    let p=old;
+    if(p){Object.assign(p,o);upd++}else{p=Object.assign({id:uid(),cat:'General'},o);S.prods.push(p);add++}
+    const im=g('imagen');if((/^https?:\/\//.test(im)||im.startsWith('data:image/'))&&im!==p.img)fotos.push({p,im});
   }
-  toast(add+' nuevos, '+upd+' actualizados'+(skip?', '+skip+' omitidos':''));
+  for(let k=0;k<fotos.length;k++){
+    const {p,im}=fotos[k];toast('Guardando foto '+(k+1)+' de '+fotos.length+'…');
+    try{const u=await fotoDeEnlace(im,p.biz,p.id);p.imgs=[u,...(p.imgs||[]).slice(1).filter(x=>x!==u)];p.img=u}catch(e){fallas.push(p.name)}
+  }
   await save();
+  if(sbStatus==='online')toast(add+' nuevos, '+upd+' actualizados'+(skip?', '+skip+' omitidos':''));
+  if(fallas.length)alert('No se pudo guardar la foto de '+fallas.length+' producto(s):\n'+fallas.slice(0,15).join('\n'));
 }
 function pr(n){if(!(Number(n)>0))return '<div class="mu" style="font-weight:700">Precio no disponible, consultar</div>';const[c,d]=Number(n||0).toFixed(2).split('.');const cf=Number(c).toLocaleString('en-US');return `<span class="pr"><small>${esc(S.set.cur||'L')}</small>${cf}<small>${d}</small></span>`}
 const isMob=()=>!!(window.matchMedia&&window.matchMedia('(max-width:760px)').matches);
@@ -1558,6 +1601,7 @@ function adminV(){
 <button class="btn" data-a="sprod" data-v="${esc(e.id||'')}">Guardar</button> ${e.id?'<button class="btn sec" data-a="cancel">Cancelar</button>':'<button type="button" class="btn sec" data-pnew="0">Cancelar</button>'}</div>`;
     const PA=perList(30);alim=Math.min(Math.max(1,alim),Math.max(1,Math.ceil(SP.length/PA)));
     const visSP=SP.slice((alim-1)*PA,alim*PA);
+    h+='<div class="row" style="justify-content:flex-start;gap:8px;margin-bottom:8px"><label class="btn sec sm" style="cursor:pointer;margin:0">📥 Importar Excel<input type="file" data-a="imp" accept=".xlsx,.xls,.csv" hidden></label><button type="button" class="btn sec sm" data-a="exp">📤 Exportar Excel</button></div>';
     if(sc)h+='<div class="row" style="justify-content:flex-start;margin-bottom:8px"><button type="button" class="btn sm" data-a="genall">✨ Generar códigos faltantes</button><button type="button" class="btn sec sm" data-a="lbl" data-v="">🏷️ Todas las etiquetas</button></div>';
     h+=`<div class="mu" style="margin-bottom:8px">Mostrando ${visSP.length} de ${SP.length} productos</div>`;
     h+=tbl(['Producto','Precio','Categoría','Stock','Acciones'],visSP.map(p=>{const bt=(a,t,l,c)=>`<button type="button" class="btn ${c||'sec'} sm" data-a="${a}" data-v="${esc(p.id)}" title="${l}" aria-label="${l}">${t}</button>`;
