@@ -580,10 +580,12 @@ async function labelsPdf(list){
   pdf.save(list.length===1?'etiqueta.pdf':'etiquetas.pdf');
 }
 /* Supabase entrega máximo 1000 filas por consulta: se piden por tandas hasta completar */
-async function allRows(c,t){
+// Columnas que puede ver el público: sin costo ni existencia mínima
+const PUB_COLS='id,biz,name,price,cat,descr,emoji,off,img,created_at,imgs,clicks,visible,tax,barcode,track_stock,stock,kind';
+async function allRows(c,t,cols='*'){
   let out=[];
   for(let i=0;;i+=1000){
-    const r=await c.from(t).select('*').order('created_at').order('id').range(i,i+999);
+    const r=await c.from(t).select(cols).order('created_at').order('id').range(i,i+999);
     if(r.error)return r;
     out=out.concat(r.data);
     if(r.data.length<1000)return{data:out,error:null};
@@ -1165,7 +1167,7 @@ async function loadCatalog(){
   const [st,bz,pr]=await Promise.all([
     c.from('settings').select('*').eq('id','main').maybeSingle(),
     c.from('businesses').select('*').order('created_at'),
-    allRows(c,'products')]);
+    allRows(c,'products',role==='visitor'?PUB_COLS:'*')]);
   for(const r of [st,bz,pr])if(r.error)throw r.error;
   const s=st.data||{};
   S={set:{name:'IPOS',comm:Number(s.comm==null?8:s.comm),cur:s.cur||'L',dir:s.show_directory!==false,theme:s.theme||'azul'},
