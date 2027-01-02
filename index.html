@@ -1485,7 +1485,7 @@ function scanAdd(code){
   return false;
 }
 const scanProd=c=>S.prods.find(p=>(!bid||p.biz===bid)&&codes(p.barcode).includes(c));
-const scanCard=()=>`<div class="card" style="margin-bottom:10px"><b>📷 Escaneo en lote</b><p class="mu">Escanea productos seguidos, exporta los códigos a Excel, completa nombre y precio e impórtalos. Códigos guardados: <b id="lotn">${scanList().length}</b></p><div class="row" style="justify-content:flex-start"><button type="button" class="btn sm" data-a="lotescan">Escanear</button><button type="button" class="btn sec sm" data-a="lotever" data-v="0">Ver lista</button><button type="button" class="btn sec sm" data-a="loteexp">Exportar Excel</button></div></div>`;
+const scanCard=()=>`<div class="card" style="margin-bottom:10px"><b>📷 Escaneo en lote</b><p class="mu">Escanea productos seguidos, exporta los códigos a Excel, completa nombre y precio e impórtalos. Códigos guardados: <b id="lotn">${scanList().length}</b></p><div class="row" style="justify-content:flex-start"><button type="button" class="btn sm" data-a="lotescan">Escanear</button><button type="button" class="btn org sm" data-a="loterev">🖼️ Buscar fotos y agregar</button><button type="button" class="btn sec sm" data-a="lotever" data-v="0">Ver lista</button><button type="button" class="btn sec sm" data-a="loteexp">Exportar Excel</button><button type="button" class="btn sec sm" data-a="loteia">📋 Copiar para IA</button><button type="button" class="btn sm" data-a="loteimp">📥 Importar lista</button></div></div>`;
 let scanPage=0;
 function scanShow(page){
   const L=scanList().slice().reverse(),per=Math.max(3,Math.floor((window.innerHeight*0.9-200)/56)),pages=Math.max(1,Math.ceil(L.length/per));
@@ -1501,6 +1501,91 @@ async function scanExport(){
   const rows=[['codigo','nombre','precio','costo','categoria','descripcion']].concat(L.map(c=>{const p=scanProd(c)||{};return[c,p.name||'',p.price||'',p.cost||'',p.cat||'',p.desc||'']}));
   const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:18},{wch:36},{wch:10},{wch:10},{wch:22},{wch:30}];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Escaneados');XLSX.writeFile(wb,'codigos-escaneados.xlsx');
+}
+const dataKey=()=>'ipos_scandata_'+(bid||'admin');
+const AI_TXT='Para cada código de barras de la lista busca el nombre del producto (con marca y tamaño) y el enlace directo https de su imagen. Responde solo en CSV con las columnas codigo,nombre,imagen,precio. Pon entre comillas el nombre y la imagen, deja precio vacío y, si no estás seguro de un dato, déjalo vacío: no inventes nombres ni enlaces.\n\n';
+function scanAsk(){
+  const L=scanList().filter(c=>!scanProd(c));
+  if(!L.length){toast('No hay códigos nuevos');return}
+  copyText(AI_TXT+L.join('\n'),'Lista copiada ✓ Pégala en la otra IA');
+}
+function scanImportOpen(){
+  let w=document.getElementById('imw');if(!w){w=document.createElement('div');w.id='imw';document.body.appendChild(w)}
+  w.innerHTML=`<div class="isw"><div class="isbk"></div><div class="isb"><div class="row"><b>📥 Importar lista</b><button type="button" class="btn sec sm" id="ix">✕</button></div><p class="mu">Pega la respuesta de la IA o elige el archivo.</p><textarea id="it" rows="8" style="width:100%;box-sizing:border-box" placeholder="codigo,nombre,imagen,precio"></textarea><div class="row" style="margin-top:8px"><label class="btn sec sm" style="margin:0;cursor:pointer">Elegir archivo<input id="if" type="file" accept=".csv,.txt,.xlsx,.xls" hidden></label><button type="button" class="btn" id="ig">Importar y revisar</button></div></div></div>`;
+  const q=i=>w.querySelector('#'+i);
+  q('ix').onclick=()=>closeW('imw');
+  q('if').onchange=e=>{const f=e.target.files[0];if(f)scanImport(f)};
+  q('ig').onclick=()=>scanImport(q('it').value);
+}
+async function scanImport(src){
+  try{
+    await loadXlsx();
+    const txt=typeof src==='string'?src:/\.(csv|txt)$/i.test(src.name)?await src.text():null;
+    const wb=txt===null?XLSX.read(await src.arrayBuffer(),{type:'array'}):XLSX.read(txt.replace(/```[a-z]*/gi,'').trim(),{type:'string',raw:true});
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',blankrows:false});
+    const H=(rows[0]||[]).map(x=>String(x).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''));
+    if(!H.includes('codigo')){toast('Falta la columna codigo');return}
+    const D=lsGet(dataKey(),{}),L=scanList();let n=0;
+    for(const r of rows.slice(1)){
+      const g=k=>H.includes(k)?String(r[H.indexOf(k)]??'').trim():'';
+      const c=g('codigo');if(!/^[\w-]{4,}$/.test(c))continue;
+      D[c]={n:g('nombre'),img:/^https:\/\//i.test(g('imagen'))?g('imagen'):'',p:xlsNum(g('precio'))||''};
+      if(!L.includes(c))L.push(c);n++;
+    }
+    if(!n){toast('No encontré códigos en la lista');return}
+    lsSet(dataKey(),D);scanSave(L);closeW('imw');revSkip=new Set();scanReview();
+  }catch(e){toast('No se pudo leer la lista')}
+}
+let revSkip=new Set(),revImg=null,revBiz=null;
+async function scanReview(){
+  const code=scanList().find(c=>!revSkip.has(c)&&!scanProd(c));
+  let w=document.getElementById('rvw');if(!w){w=document.createElement('div');w.id='rvw';document.body.appendChild(w)}
+  const head='<div class="isw"><div class="isbk"></div><div class="isb"><div class="row"><b>🖼️ Agregar con foto</b><button type="button" class="btn sec sm" id="rx">✕</button></div>';
+  if(!code){w.innerHTML=head+'<p>No quedan códigos nuevos por revisar.</p></div></div>';w.querySelector('#rx').onclick=()=>closeW('rvw');return}
+  revImg=null;let revUrl='';
+  const pre=lsGet(dataKey(),{})[code];
+  const left=scanList().filter(c=>!revSkip.has(c)&&!scanProd(c)).length;
+  w.innerHTML=head+`<p class="mu" style="margin:6px 0">Código <b>${esc(code)}</b> · quedan ${left}</p>${bid?'':`<select id="rb">${S.biz.map(b=>`<option value="${esc(b.id)}"${b.id===revBiz?' selected':''}>${esc(b.name)}</option>`).join('')}</select>`}<img id="ri" alt="" hidden style="display:block;max-width:100%;max-height:28vh;margin:6px auto"><p id="rm" class="mu">Buscando nombre y foto…</p><input id="rn" placeholder="Nombre" maxlength="120"><input id="rp" type="number" inputmode="decimal" placeholder="Precio"><div class="row" style="margin-top:6px"><label class="btn sec sm" style="margin:0;cursor:pointer">📷 Poner foto<input id="rf" type="file" accept="image/*" hidden></label><a class="btn sec sm" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(code)}">Buscar en Google</a></div><div class="row" style="margin-top:8px"><button type="button" class="btn sec" id="rs">Saltar</button><button type="button" class="btn" id="rg">Agregar</button></div></div></div>`;
+  const q=i=>w.querySelector('#'+i);
+  const rn=q('rn'),rm=q('rm');
+  const show=async file=>{const x=await shrink(file,900,.82);if(!rn.isConnected)return;revImg=typeof x==='string'?dataUrlToBlob(x):x;const im=q('ri');im.src=URL.createObjectURL(revImg);im.hidden=false};
+  q('rx').onclick=()=>closeW('rvw');
+  q('rs').onclick=()=>{revSkip.add(code);scanReview()};
+  q('rf').onchange=e=>{const f=e.target.files[0];if(f)show(f).catch(()=>toast('No se pudo leer la foto'))};
+  q('rg').onclick=async()=>{
+    const name=rn.value.trim(),price=parseFloat(q('rp').value),biz=bid||q('rb').value;
+    if(!name||!(price>0)){rm.textContent='Escribe el nombre y el precio.';return}
+    q('rg').disabled=true;rm.textContent='Guardando…';
+    try{
+      if(!await hayInternet())throw new Error('Necesitas internet para agregar el producto.');
+      const id=uid();let imgs=[];revBiz=biz;
+      if(revImg){const c=await ensureSb(),path=biz+'/'+id+'-'+Date.now().toString(36)+'.jpg';
+        const {error}=await c.storage.from('product-images').upload(path,revImg,{cacheControl:'31536000',contentType:revImg.type||'image/jpeg'});
+        if(error)throw new Error('No se pudo subir la foto: '+error.message);
+        imgs=[c.storage.from('product-images').getPublicUrl(path).data.publicUrl]}
+      else if(revUrl)imgs=[revUrl];
+      S.prods.push({id,biz,name:name.toUpperCase(),price,cat:'General',desc:'',imgs,img:imgs[0],barcode:code,visible:true,tax:'G',kind:'producto',track:false,stock:0,minst:0,cost:0});
+      await save();
+      if(sbStatus!=='online')throw new Error('No se guardó. Intenta otra vez.');
+      scanSave(scanList().filter(x=>x!==code));toast('Agregado: '+name);if(rn.isConnected)scanReview();
+    }catch(e){rm.textContent=e.message||'No se pudo guardar';const g=q('rg');if(g)g.disabled=false}
+  };
+  if(pre&&(pre.n||pre.img)){
+    rn.value=pre.n;q('rp').value=pre.p;rm.textContent='Datos importados: revisa que el nombre y la foto correspondan.';
+    if(pre.img){
+      try{const r=await imgFn({action:'image',url:pre.img});if(!r.ok)throw 0;if(rn.isConnected&&!revImg)await show(new File([await r.blob()],'f.jpg',{type:'image/jpeg'}))}
+      catch(e){const im=q('ri');if(im&&!revImg){im.onload=()=>{if(!revImg)revUrl=pre.img};im.onerror=()=>{im.hidden=true;rm.textContent='El enlace de la imagen no funciona. Pon una foto.'};im.src=pre.img;im.hidden=false}}
+    }
+    return;
+  }
+  try{
+    const c=await ensureSb(),{data}=await c.auth.getSession();
+    const res=await fetch(BC_FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,Authorization:'Bearer '+data.session.access_token},body:JSON.stringify({code})});
+    const d=await res.json();if(!rn.isConnected)return;
+    if(!d.found){rm.textContent='No está en la base pública. Escribe el nombre y pon una foto.';return}
+    if(!rn.value)rn.value=d.name;rm.textContent='✔ Encontrado. Revisa y pon el precio.';
+    if(d.image){const r=await imgFn({action:'image',url:d.image});if(r.ok&&rn.isConnected&&!revImg)await show(new File([await r.blob()],'f.jpg',{type:'image/jpeg'}))}
+  }catch(e){if(rn.isConnected)rm.textContent='No se pudo buscar. Puedes escribirlo y poner la foto.'}
 }
 async function importCSV(f){
   let rows;
@@ -2018,6 +2103,9 @@ document.addEventListener('click',async e=>{
   else if(a==='lots'){openLots(v,0);return}
   else if(a==='lotspg'){openLots(lotsKind,lotsPage+Number(v));return}
   else if(a==='lotsx'){closeW('lvw');return}
+  else if(a==='loteia'){scanAsk();return}
+  else if(a==='loteimp'){scanImportOpen();return}
+  else if(a==='loterev'){revSkip=new Set();scanReview();return}
   else if(a==='lotescan'){startScan(scanAdd,'📷 Escaneo en lote');return}
   else if(a==='lotever'){scanShow(Number(v));return}
   else if(a==='loteexp'){scanExport();return}
