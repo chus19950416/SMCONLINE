@@ -1474,6 +1474,34 @@ async function fotoDeEnlace(url,biz,pid){
   if(error&&!/exists|duplicate/i.test(error.message))throw new Error(error.message);
   return c.storage.from('product-images').getPublicUrl(path).data.publicUrl;
 }
+/* ===== Escaneo en lote ===== */
+const scanKey=()=>'ipos_scan_'+(bid||'admin');
+const scanList=()=>lsGet(scanKey(),[]);
+function scanSave(L){try{localStorage.setItem(scanKey(),JSON.stringify(L))}catch(e){toast('No se pudo guardar en este equipo')}const n=document.getElementById('lotn');if(n)n.textContent=L.length}
+function scanAdd(code){
+  const L=scanList();
+  if(L.includes(code))toast('Ya estaba: '+code);
+  else{L.push(code);scanSave(L);toast('Guardado '+code+' · '+L.length+' en total')}
+  return false;
+}
+const scanProd=c=>S.prods.find(p=>(!bid||p.biz===bid)&&codes(p.barcode).includes(c));
+const scanCard=()=>`<div class="card" style="margin-bottom:10px"><b>📷 Escaneo en lote</b><p class="mu">Escanea productos seguidos, exporta los códigos a Excel, completa nombre y precio e impórtalos. Códigos guardados: <b id="lotn">${scanList().length}</b></p><div class="row" style="justify-content:flex-start"><button type="button" class="btn sm" data-a="lotescan">Escanear</button><button type="button" class="btn sec sm" data-a="lotever" data-v="0">Ver lista</button><button type="button" class="btn sec sm" data-a="loteexp">Exportar Excel</button></div></div>`;
+let scanPage=0;
+function scanShow(page){
+  const L=scanList().slice().reverse(),per=Math.max(3,Math.floor((window.innerHeight*0.9-200)/56)),pages=Math.max(1,Math.ceil(L.length/per));
+  scanPage=Math.min(Math.max(0,page),pages-1);
+  let w=document.getElementById('lsw');if(!w){w=document.createElement('div');w.id='lsw';document.body.appendChild(w)}
+  const rows=L.slice(scanPage*per,(scanPage+1)*per).map(c=>{const p=scanProd(c);return `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--bd);flex-wrap:nowrap"><span style="min-width:0;overflow-wrap:anywhere"><b>${esc(c)}</b><br><small class="mu">${p?esc(p.name):'Nuevo'}</small></span><button type="button" class="btn sec sm" style="width:auto;flex:none" data-a="lotedel" data-v="${esc(c)}">Quitar</button></div>`}).join('');
+  const nav=pages>1?`<div class="row" style="margin-top:8px"><button type="button" class="btn sec sm" data-a="lotever" data-v="${scanPage-1}">←</button><span class="mu">${scanPage+1} de ${pages}</span><button type="button" class="btn sec sm" data-a="lotever" data-v="${scanPage+1}">→</button></div>`:'';
+  w.innerHTML=`<div class="isw"><div class="isbk" data-a="lotecerrar"></div><div class="isb"><div class="row"><b>Códigos escaneados (${L.length})</b><button type="button" class="btn sec sm" data-a="lotecerrar">✕</button></div>${rows||'<p class="mu">Todavía no hay códigos.</p>'}${nav}${L.length?'<button type="button" class="btn sec sm" style="margin-top:10px" data-a="loteclear">Vaciar lista</button>':''}</div></div>`;
+}
+async function scanExport(){
+  const L=scanList();if(!L.length){toast('Todavía no hay códigos');return}
+  try{await loadXlsx()}catch(e){toast('Para exportar necesitas internet');return}
+  const rows=[['codigo','nombre','precio','costo','categoria','descripcion']].concat(L.map(c=>{const p=scanProd(c)||{};return[c,p.name||'',p.price||'',p.cost||'',p.cat||'',p.desc||'']}));
+  const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:18},{wch:36},{wch:10},{wch:10},{wch:22},{wch:30}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Escaneados');XLSX.writeFile(wb,'codigos-escaneados.xlsx');
+}
 async function importCSV(f){
   let rows;
   try{
@@ -1727,10 +1755,11 @@ function adminV(){
   if(sc&&atab==='com')h+=compraHtml();
   if(sc&&(atab==='cxp'||atab==='cxc'))h+=deudaHtml(atab==='cxp'?'pagar':'cobrar');
   if(sc&&atab==='aj'){const bn=(S.biz.find(b=>b.id===sc)||{}).name;h+=`<div class="card" style="margin-bottom:12px"><label>Nombre del negocio</label><input id="bzn" maxlength="60" value="${esc(bn||'')}"><button type="button" class="btn" data-a="bzsave">Guardar nombre</button></div><div class="card" style="margin-bottom:12px"><b>🗓️ Alertas de vencimiento</b><p class="mu">Indica con cuántos días de anticipación IPOS marcará los lotes próximos a vencer.</p><label>Generar alerta cuando falten:</label><select id="expdays">${[7,15,30,45,60,90,120].map(n=>`<option value="${n}" ${expiryDays===n?'selected':''}>${n} días</option>`).join('')}</select><button type="button" class="btn" data-a="expsave">Guardar alerta</button></div>`}
-  if(sc&&atab==='aj')h+=`<div class="card row" style="margin-bottom:10px"><span><b>Importar / exportar</b><br><span class="mu">Archivo CSV (se abre en Excel). Columnas: nombre, precio, categoria, descripcion, agotado, imagen${sc?'':', negocio'}.</span></span><span><button class="btn sec sm" data-a="exp">Exportar</button> <label class="btn sec sm" style="display:inline-block;cursor:pointer">Importar<input type="file" id="imf" data-a="imp" accept=".csv,text/csv,text/plain" style="display:none"></label></span></div>`;
+  if(atab==='aj')h+=scanCard();
+  if(sc&&atab==='aj')h+=`<div class="card row" style="margin-bottom:10px"><span><b>Importar / exportar</b><br><span class="mu">Archivo CSV (se abre en Excel). Columnas: nombre, precio, categoria, descripcion, agotado, imagen${sc?'':', negocio'}.</span></span><span><button class="btn sec sm" data-a="exp">Exportar</button> <label class="btn sec sm" style="display:inline-block;cursor:pointer">Importar<input type="file" id="imf" data-a="imp" accept=".xlsx,.xls,.csv,text/csv,text/plain" style="display:none"></label></span></div>`;
   if(atab==='aj'&&!sc){
     h+=dpCard();
-    h+=`<div class="card row" style="margin-bottom:10px"><span><b>Importar / exportar</b><br><span class="mu">Archivo CSV (se abre en Excel). Columnas: nombre, precio, categoria, descripcion, agotado, imagen${sc?'':', negocio'}.</span></span><span><button class="btn sec sm" data-a="exp">Exportar</button> <label class="btn sec sm" style="display:inline-block;cursor:pointer">Importar<input type="file" id="imf" data-a="imp" accept=".csv,text/csv,text/plain" style="display:none"></label></span></div>`;
+    h+=`<div class="card row" style="margin-bottom:10px"><span><b>Importar / exportar</b><br><span class="mu">Archivo CSV (se abre en Excel). Columnas: nombre, precio, categoria, descripcion, agotado, imagen${sc?'':', negocio'}.</span></span><span><button class="btn sec sm" data-a="exp">Exportar</button> <label class="btn sec sm" style="display:inline-block;cursor:pointer">Importar<input type="file" id="imf" data-a="imp" accept=".xlsx,.xls,.csv,text/csv,text/plain" style="display:none"></label></span></div>`;
     h+=`<div class="card"><label>Tema de la página</label><select id="stm">${Object.entries(TEMAS).map(([k,t])=>`<option value="${k}" ${(S.set.theme||'azul')===k?'selected':''}>${t[0]}</option>`).join('')}</select><label>Tu comisión (%)</label><input id="sc" type="number" step="0.5" value="${esc(S.set.comm)}"><label>Símbolo de moneda (Honduras: L)</label><input id="sm" value="${esc(S.set.cur||'L')}"><label>Cambiar mi contraseña (mínimo 8; vacío = no cambiar)</label><input id="sa" type="password" autocomplete="new-password"><label style="display:flex;gap:8px;align-items:center;color:var(--tx);margin:6px 0"><input type="checkbox" id="sdir" style="width:auto;margin:0" ${S.set.dir===false?'':'checked'}> Mostrar el directorio General (todas las tiendas) en la página principal</label><button class="btn" data-a="sset">Guardar ajustes</button></div><br><div class="card"><b>Datos de ejemplo</b><p class="mu">Agrega 2 negocios de muestra (usuarios espiga y marys). Asígnales contraseña en Negocios → Editar para probar su acceso. Luego bórralos.</p><button class="btn sec" data-a="demo">Cargar ejemplo</button></div>`;
   }
   return h;
@@ -1989,6 +2018,12 @@ document.addEventListener('click',async e=>{
   else if(a==='lots'){openLots(v,0);return}
   else if(a==='lotspg'){openLots(lotsKind,lotsPage+Number(v));return}
   else if(a==='lotsx'){closeW('lvw');return}
+  else if(a==='lotescan'){startScan(scanAdd,'📷 Escaneo en lote');return}
+  else if(a==='lotever'){scanShow(Number(v));return}
+  else if(a==='loteexp'){scanExport();return}
+  else if(a==='lotedel'){scanSave(scanList().filter(x=>x!==v));scanShow(scanPage);return}
+  else if(a==='loteclear'){if(confirm('¿Borrar todos los códigos guardados?')){scanSave([]);scanShow(0)}return}
+  else if(a==='lotecerrar'){closeW('lsw');return}
   else if(a==='mvx'){const w=document.getElementById('mvw');if(w)w.remove();return}
   else if(a==='sttrk'){const p=S.prods.find(x=>x.id===v);if(!p)return;p.track=true;toast('Ahora controlas “'+p.name+'”. Registra su entrada para empezar.');return save()}
   else if(a==='invf'){invf=v;invp=1}
