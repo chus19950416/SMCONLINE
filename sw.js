@@ -1,12 +1,21 @@
 // Páginas: siempre pide a internet; la copia guardada solo se usa si no hay señal
 // Fotos de productos: se guardan en el equipo y no se vuelven a descargar
 const C='ipos-v1', F='ipos-fotos-v1', MAX=500;
-self.addEventListener('install',()=>self.skipWaiting());
+// Programa de Supabase y manifest: necesarios para abrir y vender sin internet
+const SDK='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
+self.addEventListener('install',e=>{
+  self.skipWaiting();
+  e.waitUntil(caches.open(C).then(c=>Promise.allSettled(['/','/manifest.json',SDK].map(u=>c.add(new Request(u,{mode:'cors'}))))));
+});
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{
   const r=e.request;
   if(r.method==='GET'&&r.url.includes('/storage/v1/object/public/product-images/')){
     e.respondWith(foto(e));
+    return;
+  }
+  if(r.method==='GET'&&(r.url===SDK||r.url===self.location.origin+'/manifest.json')){
+    e.respondWith(fetch(r).then(res=>{if(res.ok){const c=res.clone();caches.open(C).then(x=>x.put(r.url,c))}return res}).catch(()=>caches.match(r.url,{ignoreVary:true})));
     return;
   }
   if(r.mode!=='navigate')return;

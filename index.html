@@ -374,10 +374,72 @@ table{font-size:15px}td,th{padding:10px 8px}
 const SUPABASE_URL = 'https://uhlsvoewbmgwbpvhsncs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_tz9xnDg8BGgNKziHxQIWCw_Ep3O4UUc';
 
+/* ===== Modo sin internet ===== */
+const netDown=()=>new Error('Sin internet: este cambio no se guardó');
+const userKey=h=>{try{return JSON.parse(atob(new Headers(h).get('Authorization').split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub||'anon'}catch(e){return'anon'}};
+async function offFetch(input,init={}){
+  const url=String(input&&input.url||input),method=(init.method||'GET').toUpperCase();
+  if(!url.includes('/rest/v1/'))return fetch(input,init);
+  if(method!=='GET'&&method!=='HEAD'){if(!navigator.onLine)throw netDown();return fetch(input,init)}
+  const key=url+(url.includes('?')?'&':'?')+'_u='+userKey(init.headers);
+  try{
+    const r=await fetch(input,init);
+    if(r.ok&&method==='GET'){try{await(await caches.open('ipos-data')).put(key,r.clone())}catch(e){}}
+    return r;
+  }catch(e){
+    let hit;try{hit=await(await caches.open('ipos-data')).match(key,{ignoreVary:true})}catch(x){}
+    if(hit)return hit;throw e;
+  }
+}
+async function hayInternet(){
+  if(!navigator.onLine)return false;
+  const a=new AbortController(),t=setTimeout(()=>a.abort(),6000);
+  try{await fetch(SUPABASE_URL+'/auth/v1/health',{headers:{apikey:SUPABASE_KEY},cache:'no-store',signal:a.signal});return true}catch(e){return false}finally{clearTimeout(t)}
+}
+const qGet=()=>lsGet('ipos_q',[]),qSet=q=>{localStorage.setItem('ipos_q',JSON.stringify(q));qBadge()};
+function qBadge(){
+  const n=qGet().length;let b=document.getElementById('qbadge');
+  if(!b){b=document.createElement('button');b.id='qbadge';b.type='button';b.className='btn org sm';b.style.cssText='position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:25;width:auto';b.onclick=()=>qShow(0);document.body.appendChild(b)}
+  b.style.display=n||!navigator.onLine?'':'none';
+  b.textContent=(navigator.onLine?'⏳ ':'📴 Sin internet · ')+n+' venta(s) pendiente(s)';
+}
+function qShow(i){
+  const q=qGet();if(!q.length){closeW('qw');return}
+  i=Math.min(Math.max(0,i),q.length-1);const v=q[i];
+  let w=document.getElementById('qw');if(!w){w=document.createElement('div');w.id='qw';document.body.appendChild(w)}
+  w.innerHTML=`<div class="isw"><div class="isbk"></div><div class="isb"><div class="row"><b>Venta pendiente ${i+1} de ${q.length}</b><button type="button" class="btn sec sm" id="qx">✕</button></div><p>${new Date(v.at).toLocaleString('es-HN')} · <b>${m(v.total)}</b><br>${esc(v.p.customer_name||'Consumidor final')}</p><p style="overflow-wrap:anywhere">${v.p.items.slice(0,6).map(x=>esc(x.qty+' × '+x.desc)).join('<br>')}${v.p.items.length>6?'<br>…':''}</p>${v.err?`<p class="err">${esc(v.err)}</p>`:''}<div class="row"><button type="button" class="btn sec sm" id="qa">←</button><button type="button" class="btn sm" id="qr">Reintentar</button><button type="button" class="btn sec sm" id="qd">Descartar</button><button type="button" class="btn sec sm" id="qn">→</button></div></div></div>`;
+  const on=(id,f)=>w.querySelector('#'+id).onclick=f;
+  on('qx',()=>closeW('qw'));on('qa',()=>qShow(i-1));on('qn',()=>qShow(i+1));
+  on('qd',()=>{if(confirm('¿Borrar esta venta pendiente?')){qSet(qGet().filter(x=>x.id!==v.id));qShow(i)}});
+  on('qr',async()=>{if(v.sent&&!confirm('Puede que ya esté facturada. Revisa tus facturas antes. ¿Enviar de todos modos?'))return;qSet(qGet().map(x=>x.id===v.id?{...x,err:'',sent:false}:x));await qSync();qShow(i)});
+}
+let sincBusy=false;
+async function qSync(){
+  if(sincBusy)return;sincBusy=true;let ok=0;
+  try{
+    const c=await ensureSb();if(!await hayInternet())return;
+    const {data}=await c.auth.getSession(),me=data&&data.session&&data.session.user.id;
+    if(!me)return;
+    for(const v of qGet()){
+      if(v.user!==me||v.err||v.sent)continue;
+      const mark=o=>qSet(qGet().map(x=>x.id===v.id?{...x,...o}:x));
+      mark({sent:true,err:'Envío sin confirmar: revisa tus facturas antes de reintentar'});
+      const {error}=await c.rpc('invoice_create',{p:v.p});
+      if(!error){qSet(qGet().filter(x=>x.id!==v.id));ok++}
+      else if(error.code){mark({sent:false,err:error.message})}
+      else break;
+    }
+    if(ok){toast(ok+' venta(s) sincronizada(s) ✓');try{await loadCatalog();await loadOrders();await loadBilling()}catch(e){}render()}
+  }finally{sincBusy=false;qBadge()}
+}
+addEventListener('online',()=>qSync());addEventListener('offline',()=>qBadge());
+setInterval(()=>{if(qGet().length)qSync()},30000);
+setTimeout(()=>{qBadge();qSync()},3000);
+
 function createSbClient() {
   try {
     if (window.supabase && typeof window.supabase.createClient === 'function') {
-      return window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      return window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {global:{fetch:(a,b)=>offFetch(a,b)}});
     }
   } catch (e) {
     console.error('Error iniciando Supabase:', e);
@@ -887,7 +949,13 @@ async function bemit(){
   billBusy=true;
   try{
     const c=await ensureSb();
-    const {data,error}=await c.rpc('invoice_create',{p:{items:bill.lines.map(l=>({desc:l.desc+(Number(l.disc)>0?' (-'+Number(l.disc)+'%)':''),qty:Number(l.qty)||0,price:Number(effP(l).toFixed(6)),tax:l.tax==='E'?'E':'G',pid:l.pid||null})),discount:parseFloat(bill.disc)||0,customer_name:bill.name,customer_rtn:bill.rtn,customer_phone:bill.phone,payment:bill.pay,notes:bill.notes,order_id:bill.order||null}});
+    const pv={items:bill.lines.map(l=>({desc:l.desc+(Number(l.disc)>0?' (-'+Number(l.disc)+'%)':''),qty:Number(l.qty)||0,price:Number(effP(l).toFixed(6)),tax:l.tax==='E'?'E':'G',pid:l.pid||null})),discount:parseFloat(bill.disc)||0,customer_name:bill.name,customer_rtn:bill.rtn,customer_phone:bill.phone,payment:bill.pay,notes:bill.notes,order_id:bill.order||null};
+    if(!await hayInternet()){
+      if(!session)throw new Error('Inicia sesión con internet primero');
+      qSet([...qGet(),{id:uid()+uid(),user:session.user.id,at:Date.now(),total:pv.items.reduce((a,x)=>a+x.qty*x.price,0)*(1-(pv.discount||0)/100),p:pv}]);
+      bill=Object.assign(bill,newSale());toast('Venta guardada sin internet. Se facturará al volver la conexión');billBusy=false;render();return;
+    }
+    const {data,error}=await c.rpc('invoice_create',{p:pv});
     if(error)throw error;
     bill=Object.assign(bill,newSale());
     try{await loadBilling()}catch(e){}
@@ -1166,9 +1234,13 @@ async function cajFn(body){const c=await ensureSb();const {data,error}=await c.f
 async function refreshRole(){
   const c=await ensureSb();role='visitor';bid=null;
   const {data}=await c.auth.getSession();session=data&&data.session;
+  const old=lsGet('ipos_role',null);
+  const useOld=()=>{session=session||{user:{id:old.uid}};role=old.role;bid=old.bid;isCaj=old.isCaj;myCaja=old.myCaja};
+  if(!session&&old&&!navigator.onLine){useOld();return}
   if(session){
     const p=await c.from('profiles').select('*').eq('id',session.user.id).maybeSingle();
-    if(p.data){role=p.data.role==='admin'?'admin':'biz';bid=p.data.biz||null;isCaj=p.data.role==='cajero';myCaja=(isCaj&&p.data.caja)||'Principal'}
+    if(p.error){if(old&&old.uid===session.user.id)useOld();return}
+    if(p.data){lsSet('ipos_role',{uid:session.user.id,role:p.data.role==='admin'?'admin':'biz',bid:p.data.biz||null,isCaj:p.data.role==='cajero',myCaja:(p.data.role==='cajero'&&p.data.caja)||'Principal'});role=p.data.role==='admin'?'admin':'biz';bid=p.data.biz||null;isCaj=p.data.role==='cajero';myCaja=(isCaj&&p.data.caja)||'Principal'}
     else{await c.auth.signOut();session=null}
   }
 }
@@ -1266,6 +1338,7 @@ async function login(){
 async function logout(){
   isCaj=false;myCaja='Principal';cajeros=null;
   const c=await ensureSb();await c.auth.signOut();
+  try{localStorage.removeItem('ipos_role');await caches.delete('ipos-data')}catch(e){}
   session=null;role='visitor';bid=null;orders=[];view='shop';menu=false;acc=null;binv=[];bset=null;bcust=[];
   try{await loadCatalog()}catch(e){}
   render();
